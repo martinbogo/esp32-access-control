@@ -78,7 +78,7 @@ jobs:
 
       # Native ESPHome via uv installs in seconds; pulling the Docker image
       # takes longer and makes cache directories root-owned.
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: .github/workflows/ci.yaml
@@ -169,7 +169,7 @@ jobs:
         run: |
           if ls tests/test_*.py >/dev/null 2>&1; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.check.outputs.present == 'true'
-        uses: astral-sh/setup-uv@v10.4.1
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           cache-dependency-glob: tests/requirements.txt
