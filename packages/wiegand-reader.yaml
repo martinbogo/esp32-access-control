@@ -13,8 +13,8 @@
 #         wiegand_d0_pin: GPIO7
 #         ...
 #
-# Needs: pins below; access-grant.yaml (`access_grant_check`) and
-# access-db.yaml (`access_granted`). Wiegand needs ESPHome 2025.3.
+# Needs: pins below; access-grant.yaml (`access_grant_check`),
+# access-db.yaml (`access_granted`) and access-log.yaml (`access_log_cfg`). Wiegand needs ESPHome 2025.3.
 # Tags: ESPHome's Wiegand driver checks parity and reports 26-, 34- and 37-bit
 # frames as tags without their parity bits. Frames of other lengths between
 # `wiegand_raw_tag_min_bits` and `wiegand_raw_tag_max_bits` (e.g. HID
@@ -32,6 +32,8 @@
 #
 # Substitutions (default):
 #   wiegand_id (wiegand)                      prefix for every id
+#   wiegand_port ("1"), wiegand_reader_name ("front")
+#       how the admin panel and the log name this reader (10 characters for both)
 #   wiegand_d0_pin, wiegand_d1_pin (required)  reader data lines
 #   wiegand_led_pin, wiegand_beep_pin (required)  reader feedback lines
 #   wiegand_led_inverted ("false"), wiegand_beep_inverted ("false")
@@ -51,6 +53,8 @@
 
 substitutions:
   wiegand_id: wiegand
+  wiegand_port: "1"
+  wiegand_reader_name: "front"
   wiegand_ack_beep_ms: "150"
   wiegand_ack_led_ms: "500"
   wiegand_deny_beep_ms: "100"
@@ -67,6 +71,15 @@ substitutions:
 
 esphome:
   min_version: 2025.3.0
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: |-
+            id(access_log_cfg).register_reader(
+                "${wiegand_id}", "${wiegand_port}", "${wiegand_reader_name}", "Wiegand",
+                ${wiegand_led_inverted}, ${wiegand_beep_inverted},
+                []() { id(${wiegand_id}_test_beep).execute(); },
+                []() { id(${wiegand_id}_test_led).execute(); });
 
 packages:
   feedback: !include
@@ -104,6 +117,7 @@ wiegand:
     on_raw:
       - lambda: |-
           ESP_LOGI("wiegand", "Received raw %u bits, value %llx", bits, (unsigned long long) value);
+          id(access_log_cfg).note_frame("${wiegand_id}", bits, value);
           const bool driver_tag = bits == 26 || bits == 34 || bits == 37;
           if (!driver_tag && bits >= ${wiegand_raw_tag_min_bits} && bits <= ${wiegand_raw_tag_max_bits} && bits <= 64) {
             id(${wiegand_id}_facility_code).publish_state(NAN);

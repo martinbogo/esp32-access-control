@@ -10,6 +10,9 @@
 #include <esp_littlefs.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <cinttypes>
+#include <lwip/inet.h>
+#include <lwip/sockets.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -369,6 +372,36 @@ void AccessDb::handle_raw_request_(httpd_req_t *req) {
   this->publish_healthy_(loaded);
   this->publish_sync_time_();
   this->publish_status_("ready");
+  {
+    char when[24] = "";
+    time_t now = time(nullptr);
+    struct tm tm {};
+    if (now >= 1600000000 && localtime_r(&now, &tm) != nullptr) {
+      strftime(when, sizeof(when), "%m-%d %H:%M:%S", &tm);
+    }
+    char from[INET_ADDRSTRLEN + 8] = "";
+    struct sockaddr_storage addr {};
+    socklen_t len = sizeof(addr);
+    if (getpeername(httpd_req_to_sockfd(req), reinterpret_cast<struct sockaddr *>(&addr), &len) == 0) {
+#if LWIP_IPV6
+      if (addr.ss_family == AF_INET6) {
+        auto *a6 = reinterpret_cast<struct sockaddr_in6 *>(&addr);
+        if (IN6_IS_ADDR_V4MAPPED(&a6->sin6_addr)) {
+          inet_ntop(AF_INET, &a6->sin6_addr.un.u32_addr[3], from, sizeof(from));
+        }
+      }
+#endif
+      if (addr.ss_family == AF_INET) {
+        inet_ntop(AF_INET, &reinterpret_cast<struct sockaddr_in *>(&addr)->sin_addr, from, sizeof(from));
+      }
+    }
+    std::lock_guard<std::mutex> lock(this->info_mutex_);
+    this->last_push_ = when;
+    this->last_push_from_ = from;
+  }
+  for (auto &cb : this->loaded_callbacks_) {
+    cb(header.version, header.entry_count);
+  }
 
   if (this->version_sensor_ != nullptr) {
     this->version_sensor_->publish_state(header.version);
@@ -516,7 +549,7 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
   fclose(db_file);
 
   char buf[96];
-  snprintf(buf, sizeof(buf), "{\"ok\":true,\"version\":%u,\"entries\":%u}", version,
+  snprintf(buf, sizeof(buf), "{\"ok\":true,\"version\":%" PRIu32 ",\"entries\":%u}", version,
            static_cast<unsigned>(entries.size()));
   response_json = buf;
   return true;
@@ -553,7 +586,7 @@ bool AccessDb::load_header_() {
   return true;
 }
 
-AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code) {
+AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code, bool remember) {
   std::lock_guard<std::mutex> lock(this->db_mutex_);
   if (!this->index_loaded_) {
     return {};
@@ -564,13 +597,14 @@ AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code) {
     return {};
   }
   AccessDbLookupResult result = this->lookup_loaded_(key);
-  if (result.found) {
+  result.key = key;
+  if (result.found && remember) {
     this->last_match_ = result;
   }
   return result;
 }
 
-AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid) {
+AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid, bool remember) {
   AccessDbLookupResult result;
   std::lock_guard<std::mutex> lock(this->db_mutex_);
   if (!this->index_loaded_ || uid.empty()) {
@@ -596,7 +630,10 @@ AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid) {
 
     if (candidate.uid == uid) {
       candidate.found = true;
-      this->last_match_ = candidate;
+      candidate.key = rfid;
+      if (remember) {
+        this->last_match_ = candidate;
+      }
       fclose(file);
       return candidate;
     }
@@ -639,7 +676,33 @@ AccessDbLookupResult AccessDb::lookup_loaded_(uint64_t rfid) const {
   return result;
 }
 
+AccessDbInfo AccessDb::get_info() const {
+  AccessDbInfo info;
+  {
+    std::lock_guard<std::mutex> lock(this->db_mutex_);
+    info.loaded = this->index_loaded_;
+    info.version = this->header_.version;
+    info.count = this->header_.entry_count;
+  }
+  std::lock_guard<std::mutex> lock(this->info_mutex_);
+  info.status = this->busy_ ? "receiving" : this->status_;
+  info.last_push = this->last_push_;
+  info.last_push_from = this->last_push_from_;
+  return info;
+}
+
+void AccessDb::erase() {
+  std::lock_guard<std::mutex> lock(this->db_mutex_);
+  remove(this->db_path_.c_str());
+  this->index_loaded_ = false;
+  this->header_ = {};
+}
+
 void AccessDb::publish_status_(const std::string &status, const std::string &error) {
+  {
+    std::lock_guard<std::mutex> lock(this->info_mutex_);
+    this->status_ = error.empty() ? status : status + ": " + error;
+  }
   if (this->status_text_sensor_ != nullptr) {
     this->status_text_sensor_->publish_state(status);
   }

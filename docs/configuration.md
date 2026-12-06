@@ -17,12 +17,12 @@ Within the setup window (`base_setup_window`, 15min after power-up):
   send Wi-Fi details over USB with Improv, e.g. from https://web.esphome.io in Chrome or
   Edge.
 - Web login: `admin` / `admin`. Until it is changed every page of the web UI is
-  replaced by a set-password page (also at `/admin`, where the login can be changed
-  later), and the web firmware upload is refused. Passwords are 8 to 64 printable
+  replaced by a set-password page (at `/admin`, later at `/admin/password`, where the
+  login can be changed), and the web firmware upload is refused. Passwords are 8 to 64 printable
   characters and can't be the username, the default or a common password (NIST SP
   800-63B).
-- API key: the board makes a random one on first boot (`device_key`) and `/admin` shows
-  it once the password is changed. Enter it in Home Assistant's "encryption key" field
+- API key: the board makes a random one on first boot (`device_key`) and
+  `/admin/password` shows it once the password is changed. Enter it in Home Assistant's "encryption key" field
   when adding the device. OTA uploads require it: `esphome upload --prompt-ota-key`.
 - Settings entities (config category, in Home Assistant or the web UI): "Push Token"
   (shown masked) and "Syslog Server". Until a token is set, pushes are refused; with no
@@ -77,10 +77,46 @@ Needs `wifi`. Pass its id to `web_admin: setup_window_id:`.
 |--------|---------|---------|
 | `default_username`, `default_password` | admin, admin | the login until it is changed |
 | `setup_window_id` | | accept the default login only while this window is open |
-| `device_key_id` | | show this board's API key at `/admin` after the password is changed |
+| `device_key_id` | | show this board's API key at `/admin/password` after the password is changed |
 | `default_password_sensor` | | binary sensor (problem), on while the default is in use |
 
 Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at boot.
+With `admin_panel`, `/admin` is the panel once the password is set.
+
+### `door_lock` lock platform
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `output`, `output_2` | required, none | relay outputs; `output_2` switches with `output` |
+| `output_count` | 2 | 1 ignores `output_2` |
+| `door_sensor`, `exit_button` | | binary sensors (on = contact closed / pressed) |
+| `lock_type` | strike_fail_secure | default: `strike_fail_secure`, `strike_fail_safe`, `maglock`, `pulse` |
+| `unlock_time` | 3s | default unlock time, 1s to 600s |
+| `access_log_id` | | log door events |
+
+Lock type, unlock time, sensor mode, relock on close, held-open alarm, exit button and
+an unlock schedule (up to 8 entries, needs the clock) are set in the admin panel and kept
+in flash; the YAML values are defaults. Fail-safe strikes and maglocks are powered while
+locked, from boot. Home Assistant sees a lock: lock, unlock (held), open (timed).
+
+### `access_log` component
+
+`access_db_id` (required; the log files go on its partition), `syslog_id` (each event is
+also sent there). Keeps 500 events in PSRAM and the last 250 to 500 in flash, in two
+files appended in turn. Reader packages register with it; `access-grant.yaml` reports
+each tag. Learn mode (from the panel) reports the next card in detail.
+
+### `admin_panel` component
+
+The panel at `/admin` and its JSON API under `/admin/api/`, behind the web login. POSTs
+must be `application/json`. Takes the ids of `access_log`, the door lock, `access_db`,
+`access_site` and `access_syslog`; optional `push_token_text_id` and
+`syslog_server_text_id` (it sets those entities), `safe_mode_button_id`,
+`factory_reset_button_id`, `door_output_label`, and `ntp_server` (default
+pool.ntp.org; the panel can change it). The panel's factory reset also erases the card
+list and the log. Not in the panel: hostname, reader settings (YAML), firmware upload
+(encrypted OTA). Edit `components/admin_panel/admin_page.html`, then run
+`scripts/build-admin-page.py`; a pre-commit hook checks the header matches.
 
 ## `examples/access-control.yaml`
 
@@ -92,21 +128,24 @@ Using the packages from your own config: add `external_components` pointing at t
 
 ## `packages/access-door.yaml`
 
-Bundle that includes the six packages below. Set their required substitutions:
-`door_relay_1_pin`, `door_relay_2_pin`, `wiegand_d0_pin`, `wiegand_d1_pin`,
-`wiegand_led_pin`, `wiegand_beep_pin`.
+Bundle that includes the packages below except `door-inputs.yaml`. Set their required
+substitutions: `door_relay_1_pin`, `door_relay_2_pin`, `wiegand_d0_pin`,
+`wiegand_d1_pin`, `wiegand_led_pin`, `wiegand_beep_pin`.
 
 | Package | Provides | Main substitutions (default) |
 |---------|----------|------------------------------|
 | `push-auth.yaml` | `push_auth_cfg`; token auth for HTTP endpoints; "Push Token" entity | `push_auth_header` (Authorization), `push_auth_alt_header` (X-Push-Token) |
 | `access-db.yaml` | `access_db_cfg`; tag database in a LittleFS partition; lookup result entities | `access_db_path` (/access-db), `access_db_max_body_size` (131072), `access_db_partition_label` (storage), `access_db_mount_path` (/storage) |
 | `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); "Syslog Server" entity (IPv4 address or hostname; IPv6 not supported; empty is off) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
-| `door-relays.yaml` | `door_relay_1/2` switches, `door_unlock_pulse` script | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000) |
-| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, door pulse and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
+| `access-log.yaml` | `access_log_cfg`, the event log | |
+| `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure) |
+| `door-inputs.yaml` | door contact and exit button for the lock (not in the bundle) | `door_sensor_pin`, `door_exit_button_pin` (required) |
+| `admin-panel.yaml` | the admin panel, an SNTP clock | `admin_panel_ntp_server` (pool.ntp.org) |
+| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, log entry, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |
 
 Every entity name is also a substitution (`*_name`); see each file's header. Packages
-reference each other's ids (`push_auth_cfg`, `access_db_cfg`, `door_unlock_pulse`, ...),
+reference each other's ids (`push_auth_cfg`, `access_db_cfg`, `door_lock_cfg`, ...),
 so include them together via `access-door.yaml`.
 
 ### Readers
@@ -152,12 +191,16 @@ Uploads must finish within 30 seconds (PUT; receive timeouts are retried until t
 
 A syslog hostname is resolved in the background; until it is known, syslog messages are held (the latest 8) and sent when it resolves, so a grant never waits on DNS. The address is looked up again after a reconnect or a failed send.
 
-A successful tag lookup publishes the matched user, pulses the door relay and logs to syslog.
+A successful tag lookup publishes the matched user, logs it, unlocks the door and sends
+it to syslog. Reader packages also take `*_port` and `*_reader_name`, how the panel and
+the log name them.
 
 ## `examples/two-readers.yaml`
 
-`access-control.yaml` plus a clock-and-data reader on reader 2 (J6). Compiles the
-`clock_data` component and shows a reader package included a second time with `vars:`.
+`access-control.yaml` plus a clock-and-data reader on reader 2 (J6), and
+`door-inputs.yaml` with a door contact on GPIO40 and an exit button on GPIO41 (J1;
+example values). Compiles the `clock_data` component and shows a reader package
+included a second time with `vars:`.
 
 ## `examples/simple.yaml`
 
@@ -171,7 +214,9 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 `web_admin` (run-time web login; its rules are tested by `tests/test_web_admin_rules.py`),
 `clock_data` (clock-and-data reader; its ABA Track 2 decoder is tested by
 `tests/test_aba_track2.py`; the access database index by `tests/test_access_db_index.py`),
-`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor).
+`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
+`door_lock`, `access_log` and `admin_panel` (lock rules and log records tested by
+`tests/test_door_lock_logic.py`).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

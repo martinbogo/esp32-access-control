@@ -1,5 +1,6 @@
 # The whole door controller: push auth, access database, site/syslog, door
-# relays, the shared grant check and one Wiegand reader. Include this one and give it the pins:
+# lock, event log, the shared grant check, one Wiegand reader and the admin
+# panel at /admin. Include this one and give it the pins:
 #
 #   packages:
 #     access-door: !include ../packages/access-door.yaml
@@ -11,7 +12,8 @@
 #     wiegand_led_pin: GPIO16
 #     wiegand_beep_pin: GPIO15
 #
-# Needs: secrets `push_auth_token` and `syslog_server`; ESPHome 2025.3.
+# Needs: ESPHome 2026.9, and web_admin from examples/common/base.yaml. For a
+# door sensor and exit button, add door-inputs.yaml.
 # The including config also declares the board, logger, wifi, api and web
 # server (see examples/common/base.yaml). Every substitution of the included
 # packages applies; see their header comments. For a second reader, include
@@ -22,6 +24,8 @@ packages:
   push-auth: !include push-auth.yaml
   access-db: !include access-db.yaml
   access-site: !include access-site.yaml
+  access-log: !include access-log.yaml
   door-relays: !include door-relays.yaml
   access-grant: !include access-grant.yaml
   wiegand-reader: !include wiegand-reader.yaml
+  admin-panel: !include admin-panel.yaml

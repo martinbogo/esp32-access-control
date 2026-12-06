@@ -51,6 +51,7 @@ repos:
     hooks:
       - id: clang-format
         types_or: [c, c++]
+        exclude: ^components/admin_panel/admin_page\.h$
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
@@ -73,6 +74,12 @@ repos:
         language: python
         additional_dependencies: [pyyaml==6.0.4]
         types: [text]
+      - id: admin-page
+        name: admin panel page header matches admin_page.html
+        entry: scripts/build-admin-page.py --check
+        language: python
+        pass_filenames: false
+        files: ^(components/admin_panel/admin_page\.(html|h)|scripts/build-admin-page\.py)$
       - id: no-firmware-images
         name: no firmware images
         entry: Firmware images contain the Wi-Fi credentials they were built with; don't commit them

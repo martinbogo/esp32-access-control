@@ -4,7 +4,8 @@
 #
 # Needs: the pins below.
 # Provides: light `<id>_led`, switch `<id>_beeper`, scripts `<id>_acknowledge`
-# (beep and LED flash) and `<id>_deny` (two short beeps).
+# (beep and LED flash), `<id>_deny` (two short beeps), and `<id>_test_beep` and
+# `<id>_test_led` for the admin panel's test buttons and held-open alarm.
 #
 # Substitutions (default):
 #   reader_feedback_id (reader)               prefix for every id
@@ -61,6 +62,20 @@ script:
             - delay: ${reader_feedback_deny_beep_ms}ms
             - switch.turn_off: ${reader_feedback_id}_beeper
             - delay: ${reader_feedback_deny_beep_ms}ms
+
+  - id: ${reader_feedback_id}_test_beep
+    mode: restart
+    then:
+      - switch.turn_on: ${reader_feedback_id}_beeper
+      - delay: 300ms
+      - switch.turn_off: ${reader_feedback_id}_beeper
+
+  - id: ${reader_feedback_id}_test_led
+    mode: restart
+    then:
+      - light.turn_on: ${reader_feedback_id}_led
+      - delay: 2s
+      - light.turn_off: ${reader_feedback_id}_led
 
 light:
   - platform: binary

@@ -8,6 +8,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Admin panel at `/admin` (`admin_panel`, `packages/admin-panel.yaml`), next to
+  ESPHome's page at `/`: door status and unlock/hold/lock, event log with filters and
+  CSV, readers with test beep/LED and learn-a-card, door settings and schedule, card
+  list status and look-up, controller name, syslog server and port, NTP server, Wi-Fi
+  change (goes back after a minute if it fails), new push token, restart, safe mode
+  and factory reset. Light, dark or system theme. Behind the web login; POSTs must be
+  JSON. The login page moves to `/admin/password` once the password is set.
+- `door_lock` lock platform: drives the door relay(s) as a strike (fail-secure or
+  fail-safe), maglock or pulse-only relay, with optional door contact (relock on
+  close, held-open alarm, forced-open events), exit button and an unlock schedule;
+  settings kept in flash and set from the panel. Home Assistant sees a lock.
+  `packages/door-inputs.yaml` adds the contact and button.
+- `access_log` component (`packages/access-log.yaml`): the last 500 events in
+  PSRAM, the last 250 to 500 in flash, each also sent to syslog; the reader registry
+  and learn mode.
+- SNTP clock next to Home Assistant's, so the log and schedule have the time.
+- Host tests for the lock rules, schedule, H10301 decode and log records
+  (`tests/test_door_lock_logic.py`).
+
 - First-time setup: Wi-Fi can be set over USB with Improv (`improv_serial`) as well as
   from the setup hotspot's captive portal, and is kept in flash.
 - `web_admin` component: the web login is admin/admin until changed, every page of
@@ -109,6 +128,11 @@ All notable changes to this project are documented here. The format follows
   replaces it in one step.
 
 ### Changed
+
+- `door-relays.yaml` now makes a `door_lock` lock instead of the `door_relay_1/2`
+  switches and the `door_unlock_pulse` script. `door_relay_pulse_ms` is the default
+  unlock time.
+- `access-site.yaml`'s `on_boot` is a list, so other packages can add theirs.
 
 - The examples need no secrets. Wi-Fi comes from the open "Access Control Setup"
   hotspot or USB Improv, and the API key is made on the board (OTA uses the same

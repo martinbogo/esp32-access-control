@@ -32,11 +32,11 @@ substitutions:
 esphome:
   min_version: 2025.3.0
   on_boot:
-    priority: 600
-    then:
-      - wait_until:
-          wifi.connected:
-      - lambda: 'id(access_syslog_cfg).send_online();'
+    - priority: 600
+      then:
+        - wait_until:
+            wifi.connected:
+        - lambda: 'id(access_syslog_cfg).send_online();'
 
 access_site:
   id: access_site_cfg

@@ -19,12 +19,12 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 |------|------------|
 | `hw/reader/<version>/` | KiCad project for the board, one directory per revision |
 | `BOFFF.md` | Bill of Form, Fit and Function: board outline, mounting holes and connector positions, for designing enclosures |
-| `examples/access-control.yaml` | The door controller: Wiegand reader, access database, door relay, syslog |
-| `examples/two-readers.yaml` | The door controller with a Wiegand reader on J5 and a clock-and-data reader on J6 |
+| `examples/access-control.yaml` | The door controller: Wiegand reader, access database, door lock, event log, syslog, admin panel |
+| `examples/two-readers.yaml` | The door controller with a Wiegand reader on J5, a clock-and-data reader on J6, a door contact and an exit button |
 | `examples/simple.yaml` | ESPHome config for bring-up: LED switch, reader LED and beeper, Wiegand tag reading |
 | `examples/common/base.yaml` | Settings every example shares: encrypted API and OTA, recovery, web server |
 | `packages/` | Board-agnostic ESPHome packages for the door controller; pins come from the including config |
-| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin` |
+| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key`, `door_lock`, `access_log`, `admin_panel` |
 | `tests/` | pytest tests; compile and check the clock-and-data decoder and the access database index on the host |
 | `case/` | OpenSCAD design for a wall or desk kiosk in portrait and landscape layouts; see [case/README.md](case/README.md) |
 | `datasheets/` | Manufacturer datasheets, each with a license note |
@@ -108,7 +108,9 @@ set one from https://web.esphome.io over USB (Improv). Then open its web page an
 as `admin` / `admin`; it asks for a new password before anything else, then shows the
 board's API key, which it made itself. Enter that key when adding the board to Home
 Assistant. The hotspot and default login work for 15 minutes after the board
-joins a network or is power-cycled. Set "Push Token" and "Syslog Server" from Home Assistant
+joins a network or is power-cycled. After that, `/admin` is the admin panel: door
+status and lock settings, the event log, readers, the card list, network and system;
+ESPHome's own page stays at `/`. Set "Push Token" and "Syslog Server" from Home Assistant
 or the web UI. The images hold no credentials. Boards installed with `secrets.yaml`:
 see [docs/configuration.md](docs/configuration.md).
 

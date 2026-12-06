@@ -18,14 +18,16 @@
 # with vars (see wiegand-reader.yaml for the form).
 #
 # Needs: the `clock_data` external component from components/; the pins below;
-# access-grant.yaml (`access_grant_check`) and access-db.yaml
-# (`access_granted`).
+# access-grant.yaml (`access_grant_check`), access-db.yaml (`access_granted`)
+# and access-log.yaml (`access_log_cfg`).
 # Provides: the `clock_data` reader `<id>_reader`, reader-feedback.yaml's light
 # `<id>_led`, switch `<id>_beeper` and scripts `<id>_acknowledge` and
 # `<id>_deny`, and text sensors for the last tag and the last raw frame.
 #
 # Substitutions (default):
 #   clock_data_id (clock_data)                prefix for every id
+#   clock_data_port ("2"), clock_data_reader_name ("side")
+#       how the admin panel and the log name this reader (10 characters for both)
 #   clock_data_data_pin, clock_data_clock_pin (required)
 #   clock_data_led_pin, clock_data_beep_pin (required)
 #   clock_data_led_inverted ("false"), clock_data_beep_inverted ("false")
@@ -41,6 +43,8 @@
 
 substitutions:
   clock_data_id: clock_data
+  clock_data_port: "2"
+  clock_data_reader_name: "side"
   clock_data_led_inverted: "false"
   clock_data_beep_inverted: "false"
   clock_data_frame_timeout: 25ms
@@ -52,6 +56,18 @@ substitutions:
   clock_data_last_tag_name: "Clock-and-Data Last Tag"
   clock_data_last_raw_name: "Clock-and-Data Last Raw"
   clock_data_entity_category: diagnostic
+
+esphome:
+  min_version: 2025.3.0
+  on_boot:
+    - priority: 600
+      then:
+        - lambda: |-
+            id(access_log_cfg).register_reader(
+                "${clock_data_id}", "${clock_data_port}", "${clock_data_reader_name}", "clock-and-data",
+                ${clock_data_led_inverted}, ${clock_data_beep_inverted},
+                []() { id(${clock_data_id}_test_beep).execute(); },
+                []() { id(${clock_data_id}_test_led).execute(); });
 
 packages:
   feedback: !include
@@ -75,6 +91,7 @@ clock_data:
     frame_timeout: ${clock_data_frame_timeout}
     on_raw:
       - lambda: |-
+          id(access_log_cfg).note_frame_bits("${clock_data_id}", x);
           // Pack the bit string into hex, most significant first, so it fits
           // a Home Assistant state (255 characters).
           std::string hex = std::to_string(x.size()) + ":";

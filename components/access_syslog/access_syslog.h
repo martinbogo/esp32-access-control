@@ -1,6 +1,7 @@
 #pragma once
 
 #include "esphome/core/component.h"
+#include "esphome/core/preferences.h"
 #include "esphome/components/access_db/access_db.h"
 #include "esphome/components/access_site/access_site.h"
 #include "esphome/components/push_auth/push_auth.h"
@@ -9,6 +10,7 @@
 #include <esp_http_server.h>
 #include <lwip/sockets.h>
 #include <deque>
+#include <atomic>
 #include <mutex>
 #include <string>
 
@@ -24,6 +26,11 @@ class AccessSyslog : public web_server_idf::AsyncWebHandler, public Component {
   // changes nothing, for a value that isn't an IPv4 address or a hostname.
   bool set_runtime_server(const std::string &server);
   void set_port(uint16_t port) { this->port_ = port; }
+  // Main loop. Kept in flash; 0 goes back to the config's port.
+  bool set_runtime_port(uint16_t port);
+  // Any thread: the server and port in use.
+  std::string get_server() const;
+  uint16_t get_port() const { return this->port_; }
   void set_hostname(const std::string &hostname) { this->hostname_ = hostname; }
   void set_facility(uint8_t facility) { this->facility_ = facility; }
   void set_site(access_site::AccessSite *site) { this->site_ = site; }
@@ -65,7 +72,9 @@ class AccessSyslog : public web_server_idf::AsyncWebHandler, public Component {
   void close_socket_();
 
   std::string server_;
-  uint16_t port_{514};
+  std::atomic<uint16_t> port_{514};
+  uint16_t config_port_{514};
+  ESPPreferenceObject port_pref_;
   std::string hostname_{"access-control"};
   uint8_t facility_{16};
   std::string unlock_path_{"/access-unlock"};
@@ -76,7 +85,7 @@ class AccessSyslog : public web_server_idf::AsyncWebHandler, public Component {
   // Guarded by mutex_ (any thread): the queue, the server in use and its
   // generation (bumped on every change, so a lookup for an old server is
   // ignored), and the resolved address.
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   std::string runtime_server_;
   std::string host_;
   uint32_t host_gen_{0};

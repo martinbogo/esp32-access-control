@@ -7,7 +7,8 @@
 #   its captive portal, or send Wi-Fi details over USB with Improv (e.g.
 #   https://web.esphome.io). Either is kept in flash.
 # - Web: log in with admin/admin and set a new password
-#   (components/web_admin). The admin page then shows the device's API key.
+#   (components/web_admin). /admin/password then shows the device's API key,
+#   and /admin is the admin panel (packages/admin-panel.yaml).
 # - Home Assistant: add the device and enter that key. OTA uploads need it
 #   too (`esphome upload --prompt-ota-key`).
 #

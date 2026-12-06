@@ -13,6 +13,10 @@ substitutions:
   # Example values; see examples/access-control.yaml.
   door_relay_1_pin: GPIO38
   door_relay_2_pin: GPIO39
+  # Example values on J1, like the relays: a door contact and an exit button,
+  # each switching to GND. What they do is set in the admin panel.
+  door_sensor_pin: GPIO40
+  door_exit_button_pin: GPIO41
 
 esphome:
   name: access-control-two-readers
@@ -27,6 +31,7 @@ external_components:
 packages:
   base: !include common/base.yaml
   access-door: !include ../packages/access-door.yaml
+  door-inputs: !include ../packages/door-inputs.yaml
   # Reader 2 (J6). The PCB routes the J6 signals EW2-1 to EW2-4 through the
   # TXS0108E to GPIO7, GPIO6, GPIO5 and GPIO4 (ESP32-S3-WROOM-1 pads 7 to 4 in
   # hw/reader/0.1.0); reader 1's EW1-1 to EW1-4 are D0, D1, LED and beep, and
