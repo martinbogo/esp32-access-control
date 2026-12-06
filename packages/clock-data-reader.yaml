@@ -1,0 +1,120 @@
+# Clock-and-data (ABA Track 2) reader, such as an HID reader set to its
+# clock-and-data interface, and its LED and beeper. On a tag it runs the
+# shared grant check, then beeps and flashes the LED for a granted tag or
+# beeps twice for a denied one.
+#
+# Wiring, from the HID ProxPro installation guide (5355-900 Rev N.1, section
+# 3.1): the reader's Data0/Data wire (green) carries DATA and its Data1/Clock
+# wire (white) carries CLOCK, so they go to the same terminals as Wiegand D0
+# and D1. The board's reader ports have no card-present line; a frame ends
+# when the clock goes quiet for `clock_data_frame_timeout`.
+#
+# The tag is the characters between the start and end sentinels, e.g.
+# "12345". What digits a given reader sends for a given card depends on its
+# configuration: check `<id>_last_tag` with a real card before loading the
+# access database.
+#
+# Every id starts with `clock_data_id`, so it can be included once per reader
+# with vars (see wiegand-reader.yaml for the form).
+#
+# Needs: the `clock_data` external component from components/; the pins below;
+# access-grant.yaml (`access_grant_check`) and access-db.yaml
+# (`access_granted`).
+# Provides: the `clock_data` reader `<id>_reader`, reader-feedback.yaml's light
+# `<id>_led`, switch `<id>_beeper` and scripts `<id>_acknowledge` and
+# `<id>_deny`, and text sensors for the last tag and the last raw frame.
+#
+# Substitutions (default):
+#   clock_data_id (clock_data)                prefix for every id
+#   clock_data_data_pin, clock_data_clock_pin (required)
+#   clock_data_led_pin, clock_data_beep_pin (required)
+#   clock_data_led_inverted ("false"), clock_data_beep_inverted ("false")
+#   clock_data_frame_timeout ("25ms")         clock silence that ends a frame
+#   clock_data_ack_beep_ms ("150"), clock_data_ack_led_ms ("500")
+#   clock_data_deny_beep_ms ("100")
+#   clock_data_led_name ("Clock-and-Data LED")
+#   clock_data_beeper_name ("Clock-and-Data Beeper")
+#   clock_data_last_tag_name ("Clock-and-Data Last Tag")
+#   clock_data_last_raw_name ("Clock-and-Data Last Raw")
+#       "<bits>:<hex>", the bits as received packed most significant first
+#   clock_data_entity_category (diagnostic)   for the last raw frame
+
+substitutions:
+  clock_data_id: clock_data
+  clock_data_led_inverted: "false"
+  clock_data_beep_inverted: "false"
+  clock_data_frame_timeout: 25ms
+  clock_data_ack_beep_ms: "150"
+  clock_data_ack_led_ms: "500"
+  clock_data_deny_beep_ms: "100"
+  clock_data_led_name: "Clock-and-Data LED"
+  clock_data_beeper_name: "Clock-and-Data Beeper"
+  clock_data_last_tag_name: "Clock-and-Data Last Tag"
+  clock_data_last_raw_name: "Clock-and-Data Last Raw"
+  clock_data_entity_category: diagnostic
+
+packages:
+  feedback: !include
+    file: reader-feedback.yaml
+    vars:
+      reader_feedback_id: ${clock_data_id}
+      reader_feedback_led_pin: ${clock_data_led_pin}
+      reader_feedback_beep_pin: ${clock_data_beep_pin}
+      reader_feedback_led_inverted: ${clock_data_led_inverted}
+      reader_feedback_beep_inverted: ${clock_data_beep_inverted}
+      reader_feedback_ack_beep_ms: ${clock_data_ack_beep_ms}
+      reader_feedback_ack_led_ms: ${clock_data_ack_led_ms}
+      reader_feedback_deny_beep_ms: ${clock_data_deny_beep_ms}
+      reader_feedback_led_name: ${clock_data_led_name}
+      reader_feedback_beeper_name: ${clock_data_beeper_name}
+
+clock_data:
+  - id: ${clock_data_id}_reader
+    data_pin: ${clock_data_data_pin}
+    clock_pin: ${clock_data_clock_pin}
+    frame_timeout: ${clock_data_frame_timeout}
+    on_raw:
+      - lambda: |-
+          // Pack the bit string into hex, most significant first, so it fits
+          // a Home Assistant state (255 characters).
+          std::string hex = std::to_string(x.size()) + ":";
+          static const char *const DIGITS = "0123456789abcdef";
+          for (size_t i = 0; i < x.size(); i += 4) {
+            uint8_t nibble = 0;
+            for (size_t b = 0; b < 4; b++) {
+              nibble <<= 1;
+              if (i + b < x.size() && x[i + b] == '1') {
+                nibble |= 1;
+              }
+            }
+            hex.push_back(DIGITS[nibble]);
+          }
+          id(${clock_data_id}_last_raw).publish_state(hex);
+    on_tag:
+      then:
+        - logger.log:
+            format: "Received clock-and-data tag: %s"
+            args: ['x.c_str()']
+        - text_sensor.template.publish:
+            id: ${clock_data_id}_last_tag
+            state: !lambda 'return x;'
+        - script.execute:
+            id: access_grant_check
+            code: !lambda 'return x;'
+            reader: "${clock_data_id}"
+        - if:
+            condition:
+              binary_sensor.is_on: access_granted
+            then:
+              - script.execute: ${clock_data_id}_acknowledge
+            else:
+              - script.execute: ${clock_data_id}_deny
+
+text_sensor:
+  - platform: template
+    id: ${clock_data_id}_last_tag
+    name: "${clock_data_last_tag_name}"
+  - platform: template
+    id: ${clock_data_id}_last_raw
+    name: "${clock_data_last_raw_name}"
+    entity_category: "${clock_data_entity_category}"

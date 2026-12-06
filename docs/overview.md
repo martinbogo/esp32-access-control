@@ -14,9 +14,13 @@ No I2C devices on the board.
 - `examples/access-control.yaml`: the door controller (the real firmware).
 - `examples/common/base.yaml`: shared project, API/OTA, recovery and web server settings.
 - `packages/`: `access-door.yaml` (bundle), `push-auth`, `access-db`, `access-site`,
-  `door-relays`, `wiegand-reader`. Board-agnostic; pins are substitutions.
-- `components/`: C++ `access_db`, `access_site`, `access_syslog`, `push_auth`.
-- `tests/`: pytest; compiles the access database index on the host.
+  `door-relays`, `access-grant` (shared lookup and unlock), readers `wiegand-reader` and
+  `clock-data-reader` (both use `reader-feedback`). Board-agnostic; pins are substitutions.
+  Reader packages prefix every id with `*_id`, so they can be included once per port.
+- `components/`: C++ `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`.
+- `examples/two-readers.yaml`: Wiegand on reader 1, clock-and-data on reader 2.
+- `tests/`: pytest; compiles the clock-and-data decoder and the access database index
+  on the host.
 - `examples/simple.yaml`: bring-up config (LED switch, reader LED and beeper,
   Wiegand tag reading). All board and pin choices live in examples.
 - `examples/secrets.yaml.example`: dummy secrets CI builds with.
@@ -35,7 +39,8 @@ No I2C devices on the board.
 ## Notes
 
 - `door-relays` is an example package for a relay or strike on the J1 aux header or a satellite board; `door_relay_1_pin` and `door_relay_2_pin` are required substitutions, and the example's GPIO38/39 are example values.
-- Only reader 1 is wired in the examples; reader 2's pins aren't in BOFFF.md.
+- Reader 2 (J6) is GPIO7/6/5/4 (D0, D1, LED, beep) per the PCB nets; only
+  `two-readers.yaml` uses it.
 - Only an ESP32-S3 example exists, since the hardware is S3-only.
 
 ## Conventions

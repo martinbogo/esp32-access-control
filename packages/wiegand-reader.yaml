@@ -1,13 +1,37 @@
-# Wiegand reader and its LED and beeper. On a tag it looks the tag up in the
-# access database; a match unlocks the door and is logged to syslog.
+# Wiegand reader and its LED and beeper. On a tag it runs the shared grant
+# check and then beeps and flashes the LED for a granted tag, or beeps twice
+# for a denied one.
 #
-# Needs: pins below; access-db.yaml (`access_db_cfg`, `matched_user_*`,
-# `access_granted`), door-relays.yaml (`door_unlock_pulse`) and
-# access-site.yaml (`access_syslog_cfg`). Wiegand needs ESPHome 2025.3.
-# Provides: the `wiegand` reader `wiegand_keypad`, light `wiegand_led`, switch
-# `wiegand_beeper`, script `wiegand_acknowledge`, and the last tag, key, facility code and card number.
+# Every id starts with `wiegand_id`, so a second reader can be included with
+# its own vars:
+#
+#   packages:
+#     reader-2: !include
+#       file: ../packages/wiegand-reader.yaml
+#       vars:
+#         wiegand_id: wiegand2
+#         wiegand_d0_pin: GPIO7
+#         ...
+#
+# Needs: pins below; access-grant.yaml (`access_grant_check`) and
+# access-db.yaml (`access_granted`). Wiegand needs ESPHome 2025.3.
+# Tags: ESPHome's Wiegand driver checks parity and reports 26-, 34- and 37-bit
+# frames as tags without their parity bits. Frames of other lengths between
+# `wiegand_raw_tag_min_bits` and `wiegand_raw_tag_max_bits` (e.g. HID
+# Corporate 1000 at 35 or 48 bits, 32-bit card serial numbers) are reported
+# as tags too: the whole frame, parity bits included, as a decimal number,
+# since where a format keeps its parity varies.
+#
+# Provides: the `wiegand` reader `<id>_keypad`, reader-feedback.yaml's light
+# `<id>_led`, switch `<id>_beeper` and scripts `<id>_acknowledge` and
+# `<id>_deny`, script `<id>_handle_tag`, and the last tag, key, facility code
+# and card number. The
+# facility code and card number are decoded only for 26-bit HID H10301
+# frames; HID's "Understanding Card Data Formats" notes that other lengths
+# have many layouts (over 100 34-bit formats alone), so they read unknown.
 #
 # Substitutions (default):
+#   wiegand_id (wiegand)                      prefix for every id
 #   wiegand_d0_pin, wiegand_d1_pin (required)  reader data lines
 #   wiegand_led_pin, wiegand_beep_pin (required)  reader feedback lines
 #   wiegand_led_inverted ("false"), wiegand_beep_inverted ("false")
@@ -15,6 +39,10 @@
 #   wiegand_ack_beep_ms ("150"), wiegand_ack_led_ms ("500")
 #       how long the beeper and the LED stay on after a granted tag
 #       (the LED time must be at least the beep time)
+#   wiegand_deny_beep_ms ("100")              each of the two denied beeps
+#   wiegand_raw_tag_min_bits ("24"), wiegand_raw_tag_max_bits ("64")
+#       other frame lengths treated as tags; shorter ones are noise or keys,
+#       and 64 is the most ESPHome keeps
 #   wiegand_led_name ("Wiegand LED"), wiegand_beeper_name ("Wiegand Beeper")
 #   wiegand_facility_name ("RFID Facility Code")
 #   wiegand_card_name ("RFID Card Number")
@@ -22,8 +50,12 @@
 #   wiegand_last_key_name ("Wiegand Last Key")
 
 substitutions:
+  wiegand_id: wiegand
   wiegand_ack_beep_ms: "150"
   wiegand_ack_led_ms: "500"
+  wiegand_deny_beep_ms: "100"
+  wiegand_raw_tag_min_bits: "24"
+  wiegand_raw_tag_max_bits: "64"
   wiegand_led_inverted: "false"
   wiegand_beep_inverted: "false"
   wiegand_led_name: "Wiegand LED"
@@ -36,9 +68,24 @@ substitutions:
 esphome:
   min_version: 2025.3.0
 
+packages:
+  feedback: !include
+    file: reader-feedback.yaml
+    vars:
+      reader_feedback_id: ${wiegand_id}
+      reader_feedback_led_pin: ${wiegand_led_pin}
+      reader_feedback_beep_pin: ${wiegand_beep_pin}
+      reader_feedback_led_inverted: ${wiegand_led_inverted}
+      reader_feedback_beep_inverted: ${wiegand_beep_inverted}
+      reader_feedback_ack_beep_ms: ${wiegand_ack_beep_ms}
+      reader_feedback_ack_led_ms: ${wiegand_ack_led_ms}
+      reader_feedback_deny_beep_ms: ${wiegand_deny_beep_ms}
+      reader_feedback_led_name: ${wiegand_led_name}
+      reader_feedback_beeper_name: ${wiegand_beeper_name}
+
 # Typical wire colours: D0 green, D1 white, LED brown, BEEP blue.
 wiegand:
-  - id: wiegand_keypad
+  - id: ${wiegand_id}_keypad
     d0: ${wiegand_d0_pin}
     d1: ${wiegand_d1_pin}
     on_key:
@@ -47,98 +94,81 @@ wiegand:
             format: "Received Wiegand key: %d"
             args: ['x']
         - text_sensor.template.publish:
-            id: wiegand_last_key
+            id: ${wiegand_id}_last_key
             state: !lambda 'return std::to_string(x);'
     on_tag:
       then:
-        - logger.log:
-            format: "Received Wiegand tag: %s"
-            args: ['x.c_str()']
-        - text_sensor.template.publish:
-            id: wiegand_last_tag
-            state: !lambda 'return x;'
-        - lambda: |-
-            uint32_t value = strtoul(x.c_str(), nullptr, 10);
-
-            uint16_t facility = (value >> 16) & 0xff;
-            uint16_t card = value & 0xffff;
-
-            ESP_LOGI("wiegand", "Facility: %u, Card: %u", facility, card);
-            id(rfid_facility_code).publish_state(facility);
-            id(rfid_card_number).publish_state(card);
-
-            auto result = id(access_db_cfg).lookup(x);
-            if (result.found) {
-              id(matched_user_uid).publish_state(result.uid);
-              id(matched_user_name).publish_state(result.name);
-              id(matched_user_nickname).publish_state(result.nickname);
-              id(access_granted).publish_state(true);
-              id(wiegand_acknowledge).execute();
-              id(door_unlock_pulse).execute();
-              id(access_syslog_cfg).send_door_opened();
-            } else {
-              id(matched_user_uid).publish_state("");
-              id(matched_user_name).publish_state("");
-              id(matched_user_nickname).publish_state("");
-              id(access_granted).publish_state(false);
-            }
+        - script.execute:
+            id: ${wiegand_id}_handle_tag
+            code: !lambda 'return x;'
     on_raw:
-      - lambda: ESP_LOGI("RAW", "received raw %d bits, value %llx", bits, value);
+      - lambda: |-
+          ESP_LOGI("wiegand", "Received raw %u bits, value %llx", bits, (unsigned long long) value);
+          const bool driver_tag = bits == 26 || bits == 34 || bits == 37;
+          if (!driver_tag && bits >= ${wiegand_raw_tag_min_bits} && bits <= ${wiegand_raw_tag_max_bits} && bits <= 64) {
+            id(${wiegand_id}_facility_code).publish_state(NAN);
+            id(${wiegand_id}_card_number).publish_state(NAN);
+            id(${wiegand_id}_handle_tag).execute(std::to_string((unsigned long long) value));
+          } else if (bits == 26) {
+            // HID H10301: even parity over the first 13 bits, 8-bit facility
+            // code, 16-bit card number, odd parity over the last 13 bits.
+            const bool even_ok = (__builtin_popcountll((value >> 13) & 0x1fff) & 1) == 0;
+            const bool odd_ok = (__builtin_popcountll(value & 0x1fff) & 1) == 1;
+            if (even_ok && odd_ok) {
+              const uint32_t facility = (value >> 17) & 0xff;
+              const uint32_t card = (value >> 1) & 0xffff;
+              ESP_LOGI("wiegand", "Facility: %u, Card: %u", (unsigned) facility, (unsigned) card);
+              id(${wiegand_id}_facility_code).publish_state(facility);
+              id(${wiegand_id}_card_number).publish_state(card);
+            }
+          } else if (bits == 34 || bits == 37) {
+            id(${wiegand_id}_facility_code).publish_state(NAN);
+            id(${wiegand_id}_card_number).publish_state(NAN);
+          }
 
-output:
-  - platform: gpio
-    id: wiegand_led_out
-    pin:
-      number: ${wiegand_led_pin}
-      inverted: ${wiegand_led_inverted}
-
-  - platform: gpio
-    id: wiegand_beep_out
-    pin:
-      number: ${wiegand_beep_pin}
-      inverted: ${wiegand_beep_inverted}
-
-# Beep and LED flash on a granted tag; both switch off again afterwards.
+# A tag from the driver or a raw frame: publish it, run the grant check, then
+# give feedback. No delays, so access_granted holds this tag's result.
 script:
-  - id: wiegand_acknowledge
-    mode: restart
+  - id: ${wiegand_id}_handle_tag
+    mode: queued
+    parameters:
+      code: string
     then:
-      - light.turn_on: wiegand_led
-      - switch.turn_on: wiegand_beeper
-      - delay: ${wiegand_ack_beep_ms}ms
-      - switch.turn_off: wiegand_beeper
-      - delay: !lambda 'return (uint32_t) (${wiegand_ack_led_ms} - ${wiegand_ack_beep_ms});'
-      - light.turn_off: wiegand_led
-
-light:
-  - platform: binary
-    id: wiegand_led
-    name: "${wiegand_led_name}"
-    output: wiegand_led_out
-
-switch:
-  - platform: output
-    id: wiegand_beeper
-    name: "${wiegand_beeper_name}"
-    output: wiegand_beep_out
+      - logger.log:
+          format: "Received Wiegand tag: %s"
+          args: ['code.c_str()']
+      - text_sensor.template.publish:
+          id: ${wiegand_id}_last_tag
+          state: !lambda 'return code;'
+      - script.execute:
+          id: access_grant_check
+          code: !lambda 'return code;'
+          reader: "${wiegand_id}"
+      - if:
+          condition:
+            binary_sensor.is_on: access_granted
+          then:
+            - script.execute: ${wiegand_id}_acknowledge
+          else:
+            - script.execute: ${wiegand_id}_deny
 
 sensor:
   - platform: template
     name: "${wiegand_facility_name}"
-    id: rfid_facility_code
+    id: ${wiegand_id}_facility_code
     accuracy_decimals: 0
     update_interval: never
 
   - platform: template
     name: "${wiegand_card_name}"
-    id: rfid_card_number
+    id: ${wiegand_id}_card_number
     accuracy_decimals: 0
     update_interval: never
 
 text_sensor:
   - platform: template
-    id: wiegand_last_tag
+    id: ${wiegand_id}_last_tag
     name: "${wiegand_last_tag_name}"
   - platform: template
-    id: wiegand_last_key
+    id: ${wiegand_id}_last_key
     name: "${wiegand_last_key_name}"

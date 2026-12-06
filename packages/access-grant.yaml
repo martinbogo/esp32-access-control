@@ -1,0 +1,50 @@
+# Grant decision shared by every reader: looks a credential up in the access
+# database, publishes the result, and on a match unlocks the door and logs it.
+# Readers run `access_grant_check` and then give their own feedback from
+# `access_granted`.
+#
+# Needs: access-db.yaml (`access_db_cfg`, `matched_user_*`, `access_granted`),
+# door-relays.yaml (`door_unlock_pulse`) and access-site.yaml
+# (`access_syslog_cfg`).
+# Provides: script `access_grant_check` (parameters `code`, the credential as
+# the reader reports it, and `reader`, the reader's id) and text sensor
+# `access_grant_last_reader`.
+#
+# The script has no delays, so it has finished, and `access_granted` holds its
+# result, by the time the action after `script.execute` runs.
+#
+# Substitutions (default):
+#   access_grant_last_reader_name ("Last Reader")
+
+substitutions:
+  access_grant_last_reader_name: "Last Reader"
+
+script:
+  - id: access_grant_check
+    mode: queued
+    parameters:
+      code: string
+      reader: string
+    then:
+      - lambda: |-
+          id(access_grant_last_reader).publish_state(reader);
+          auto result = id(access_db_cfg).lookup(code);
+          if (result.found) {
+            id(matched_user_uid).publish_state(result.uid);
+            id(matched_user_name).publish_state(result.name);
+            id(matched_user_nickname).publish_state(result.nickname);
+            id(access_granted).publish_state(true);
+            id(door_unlock_pulse).execute();
+            id(access_syslog_cfg).send_door_opened();
+          } else {
+            id(matched_user_uid).publish_state("");
+            id(matched_user_name).publish_state("");
+            id(matched_user_nickname).publish_state("");
+            id(access_granted).publish_state(false);
+          }
+
+text_sensor:
+  - platform: template
+    id: access_grant_last_reader
+    name: "${access_grant_last_reader_name}"
+    update_interval: never
