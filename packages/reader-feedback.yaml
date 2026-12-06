@@ -1,0 +1,75 @@
+# A reader's LED and beeper lines, and the patterns for a granted and a denied
+# credential. Included by wiegand-reader.yaml and clock-data-reader.yaml; every
+# id starts with `reader_feedback_id`, so it can be included once per reader.
+#
+# Needs: the pins below.
+# Provides: light `<id>_led`, switch `<id>_beeper`, scripts `<id>_acknowledge`
+# (beep and LED flash) and `<id>_deny` (two short beeps).
+#
+# Substitutions (default):
+#   reader_feedback_id (reader)               prefix for every id
+#   reader_feedback_led_pin, reader_feedback_beep_pin (required)
+#   reader_feedback_led_inverted ("false"), reader_feedback_beep_inverted ("false")
+#       readers usually switch these by pulling the wire low: set "true"
+#   reader_feedback_ack_beep_ms ("150"), reader_feedback_ack_led_ms ("500")
+#       how long the beeper and the LED stay on after a granted credential
+#       (the LED time must be at least the beep time)
+#   reader_feedback_deny_beep_ms ("100")      each of the two denied beeps
+#   reader_feedback_led_name ("Reader LED"), reader_feedback_beeper_name ("Reader Beeper")
+
+substitutions:
+  reader_feedback_id: reader
+  reader_feedback_led_inverted: "false"
+  reader_feedback_beep_inverted: "false"
+  reader_feedback_ack_beep_ms: "150"
+  reader_feedback_ack_led_ms: "500"
+  reader_feedback_deny_beep_ms: "100"
+  reader_feedback_led_name: "Reader LED"
+  reader_feedback_beeper_name: "Reader Beeper"
+
+output:
+  - platform: gpio
+    id: ${reader_feedback_id}_led_out
+    pin:
+      number: ${reader_feedback_led_pin}
+      inverted: ${reader_feedback_led_inverted}
+
+  - platform: gpio
+    id: ${reader_feedback_id}_beep_out
+    pin:
+      number: ${reader_feedback_beep_pin}
+      inverted: ${reader_feedback_beep_inverted}
+
+script:
+  - id: ${reader_feedback_id}_acknowledge
+    mode: restart
+    then:
+      - light.turn_on: ${reader_feedback_id}_led
+      - switch.turn_on: ${reader_feedback_id}_beeper
+      - delay: ${reader_feedback_ack_beep_ms}ms
+      - switch.turn_off: ${reader_feedback_id}_beeper
+      - delay: !lambda 'return (uint32_t) (${reader_feedback_ack_led_ms} - ${reader_feedback_ack_beep_ms});'
+      - light.turn_off: ${reader_feedback_id}_led
+
+  - id: ${reader_feedback_id}_deny
+    mode: restart
+    then:
+      - repeat:
+          count: 2
+          then:
+            - switch.turn_on: ${reader_feedback_id}_beeper
+            - delay: ${reader_feedback_deny_beep_ms}ms
+            - switch.turn_off: ${reader_feedback_id}_beeper
+            - delay: ${reader_feedback_deny_beep_ms}ms
+
+light:
+  - platform: binary
+    id: ${reader_feedback_id}_led
+    name: "${reader_feedback_led_name}"
+    output: ${reader_feedback_id}_led_out
+
+switch:
+  - platform: output
+    id: ${reader_feedback_id}_beeper
+    name: "${reader_feedback_beeper_name}"
+    output: ${reader_feedback_id}_beep_out

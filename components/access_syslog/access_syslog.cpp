@@ -34,8 +34,42 @@ AccessSyslog *global_access_syslog = nullptr;  // NOLINT
 
 float AccessSyslog::get_setup_priority() const { return setup_priority::WIFI - 1.0f; }
 
+static bool valid_host(const std::string &host) {
+  for (char c : host) {
+    if (c == ':' || c == '/' || c == ' ' || c == '[' || c == ']') {
+      return false;
+    }
+  }
+  return host.size() < 254;
+}
+
+bool AccessSyslog::set_runtime_server(const std::string &server) {
+  if (!valid_host(server)) {
+    ESP_LOGW(TAG, "Syslog server must be an IPv4 address or a hostname");
+    return false;
+  }
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->runtime_server_ = server;
+    const std::string &host = server.empty() ? this->server_ : server;
+    if (host != this->host_) {
+      this->host_ = host;
+      this->host_gen_++;
+      this->dest_valid_ = false;
+    }
+  }
+  this->resolve_attempted_ = false;
+  return true;
+}
+
 void AccessSyslog::setup() {
   global_access_syslog = this;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    if (this->runtime_server_.empty()) {
+      this->host_ = this->server_;
+    }
+  }
   this->ensure_socket_();
 
   if (this->unlock_path_.empty() || this->auth_ == nullptr) {
@@ -71,7 +105,16 @@ void AccessSyslog::setup() {
 
 void AccessSyslog::dump_config() {
   ESP_LOGCONFIG(TAG, "Access Syslog:");
-  ESP_LOGCONFIG(TAG, "  Server: %s:%u", this->server_.c_str(), this->port_);
+  std::string host;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    host = this->host_;
+  }
+  if (host.empty()) {
+    ESP_LOGCONFIG(TAG, "  Server: NOT SET, syslog off");
+  } else {
+    ESP_LOGCONFIG(TAG, "  Server: %s:%u", host.c_str(), this->port_);
+  }
   ESP_LOGCONFIG(TAG, "  Hostname: %s", this->hostname_.c_str());
   ESP_LOGCONFIG(TAG, "  Facility: %u", this->facility_);
   if (this->site_ != nullptr) {
@@ -147,25 +190,38 @@ void AccessSyslog::close_socket_() {
 // and calls back on the tcpip thread; getaddrinfo() is the call ESP-IDF
 // supports from any task. After a failure the next task starts at most every
 // RESOLVE_RETRY_MS.
+struct ResolveRequest {
+  AccessSyslog *self;
+  std::string host;
+  uint32_t gen;
+};
+
 bool AccessSyslog::resolve_server_(struct sockaddr_in *out) {
+  std::string host;
+  uint32_t gen;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     if (this->dest_valid_) {
       *out = this->dest_;
       return true;
     }
-    if (this->resolving_) {
+    if (this->resolving_ || this->host_.empty()) {
       return false;
     }
+    host = this->host_;
+    gen = this->host_gen_;
   }
 
   struct in_addr literal {};
-  if (inet_pton(AF_INET, this->server_.c_str(), &literal) == 1) {
+  if (inet_pton(AF_INET, host.c_str(), &literal) == 1) {
     struct sockaddr_in dest {};
     dest.sin_family = AF_INET;
     dest.sin_port = htons(this->port_);
     dest.sin_addr = literal;
     std::lock_guard<std::mutex> lock(this->mutex_);
+    if (gen != this->host_gen_) {
+      return false;
+    }
     this->dest_ = dest;
     this->dest_valid_ = true;
     *out = dest;
@@ -185,8 +241,10 @@ bool AccessSyslog::resolve_server_(struct sockaddr_in *out) {
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->resolving_ = true;
   }
-  if (xTaskCreate(&AccessSyslog::resolve_task_, "syslog_dns", 4096, this, 1, nullptr) != pdPASS) {
+  auto *request = new ResolveRequest{this, host, gen};  // freed by the task
+  if (xTaskCreate(&AccessSyslog::resolve_task_, "syslog_dns", 4096, request, 1, nullptr) != pdPASS) {
     ESP_LOGW(TAG, "Cannot start the syslog DNS task");
+    delete request;
     std::lock_guard<std::mutex> lock(this->mutex_);
     this->resolving_ = false;
   }
@@ -194,12 +252,13 @@ bool AccessSyslog::resolve_server_(struct sockaddr_in *out) {
 }
 
 void AccessSyslog::resolve_task_(void *arg) {
-  auto *self = static_cast<AccessSyslog *>(arg);
+  auto *request = static_cast<ResolveRequest *>(arg);
+  AccessSyslog *self = request->self;
   struct addrinfo hints {};
   hints.ai_family = AF_INET;
   hints.ai_socktype = SOCK_DGRAM;
   struct addrinfo *res = nullptr;
-  const int err = getaddrinfo(self->server_.c_str(), nullptr, &hints, &res);
+  const int err = getaddrinfo(request->host.c_str(), nullptr, &hints, &res);
 
   struct sockaddr_in dest {};
   const bool ok = err == 0 && res != nullptr;
@@ -208,7 +267,7 @@ void AccessSyslog::resolve_task_(void *arg) {
     dest.sin_port = htons(self->port_);
     dest.sin_addr = reinterpret_cast<struct sockaddr_in *>(res->ai_addr)->sin_addr;
   } else {
-    ESP_LOGW(TAG, "Cannot resolve syslog server %s (error %d); retrying in %us", self->server_.c_str(), err,
+    ESP_LOGW(TAG, "Cannot resolve syslog server %s (error %d); retrying in %us", request->host.c_str(), err,
              static_cast<unsigned>(RESOLVE_RETRY_MS / 1000));
   }
   if (res != nullptr) {
@@ -216,12 +275,13 @@ void AccessSyslog::resolve_task_(void *arg) {
   }
   {
     std::lock_guard<std::mutex> lock(self->mutex_);
-    if (ok) {
+    if (ok && request->gen == self->host_gen_) {
       self->dest_ = dest;
       self->dest_valid_ = true;
     }
     self->resolving_ = false;
   }
+  delete request;
   vTaskDelete(nullptr);
 }
 
@@ -229,11 +289,11 @@ void AccessSyslog::resolve_task_(void *arg) {
 // may have changed. A literal needs no lookup. Not while a lookup is running.
 // Main loop only.
 void AccessSyslog::invalidate_server_() {
+  std::lock_guard<std::mutex> lock(this->mutex_);
   struct in_addr literal {};
-  if (inet_pton(AF_INET, this->server_.c_str(), &literal) == 1) {
+  if (inet_pton(AF_INET, this->host_.c_str(), &literal) == 1) {
     return;
   }
-  std::lock_guard<std::mutex> lock(this->mutex_);
   if (this->resolving_) {
     return;
   }
@@ -275,6 +335,9 @@ void AccessSyslog::send_message(const std::string &message) {
   bool dropped = false;
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
+    if (this->host_.empty()) {
+      return;  // syslog off
+    }
     if (this->pending_.size() >= MAX_PENDING) {
       this->pending_.pop_front();
       dropped = true;

@@ -2,8 +2,15 @@ esphome:
   name: led-switch
   comment: Bring-up config for the ESP32-S3 access-control board
 
+external_components:
+  - source:
+      type: local
+      path: ../components
+
 packages:
   base: !include common/base.yaml
+  # The bring-up board joins the bench network from secrets.yaml.
+  credentials: !include common/preset-credentials.yaml
 
 esp32:
   board: esp32-s3-devkitc-1

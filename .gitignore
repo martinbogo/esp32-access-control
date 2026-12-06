@@ -37,3 +37,6 @@ __pycache__/
 # OpenSCAD build output
 case/stl/
 case/png/
+
+# Local flash backups of boards; never committed.
+backups/

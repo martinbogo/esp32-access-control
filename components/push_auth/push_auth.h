@@ -9,6 +9,7 @@
 #include <esp_http_server.h>
 #endif
 
+#include <mutex>
 #include <string>
 
 namespace esphome {
@@ -16,7 +17,17 @@ namespace push_auth {
 
 class PushAuth : public Component {
  public:
-  void set_token(const std::string &token) { this->token_ = token; }
+  // The token from the config, if any; a run-time token replaces it.
+  void set_token(const std::string &token) {
+    std::lock_guard<std::mutex> lock(this->token_mutex_);
+    this->token_ = token;
+  }
+  // From the main loop (a settings entity); checked on the HTTP server task.
+  // Empty falls back to the config's token; with neither, every push is refused.
+  void set_runtime_token(const std::string &token) {
+    std::lock_guard<std::mutex> lock(this->token_mutex_);
+    this->runtime_token_ = token;
+  }
   void set_header(const std::string &header) { this->header_ = header; }
   void set_alt_header(const std::string &alt_header) { this->alt_header_ = alt_header; }
 
@@ -36,7 +47,10 @@ class PushAuth : public Component {
   void record_attempt_(const std::string &result);
   static bool secure_equals_(const std::string &a, const std::string &b);
   static std::string extract_bearer_(const std::string &value);
+  std::string effective_token_() const;
+  mutable std::mutex token_mutex_;
   std::string token_;
+  std::string runtime_token_;
   std::string header_{"Authorization"};
   std::string alt_header_;
   text_sensor::TextSensor *last_result_sensor_{nullptr};

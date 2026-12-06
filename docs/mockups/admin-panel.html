@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Front door - access control</title>
+<!-- MOCK-UP: static page with sample data; nothing here talks to a device. -->
+<style>
+:root{--bg:#fff;--fg:#222;--dim:#666;--rule:#ccc;--link:#00e;--visited:#551a8b;--warn:#a40;--ok:#070;--bad:#b00;--box:#f6f6f6}
+:root[data-theme=dark]{--bg:#111;--fg:#ddd;--dim:#999;--rule:#444;--link:#8ab4f8;--visited:#c58af9;--warn:#fb3;--ok:#6c6;--bad:#f66;--box:#1c1c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111;--fg:#ddd;--dim:#999;--rule:#444;--link:#8ab4f8;--visited:#c58af9;--warn:#fb3;--ok:#6c6;--bad:#f66;--box:#1c1c1c}}
+body{background:var(--bg);color:var(--fg);font:14px/1.4 sans-serif;margin:0 auto;max-width:60em;padding:.5em 1em}
+a{color:var(--link)}a:visited{color:var(--visited)}
+h1{font-size:1.25em;margin:.3em 0}h2{font-size:1.05em;margin:1.2em 0 .3em;border-bottom:1px solid var(--rule)}
+nav{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:.25em 0;margin-bottom:.6em}
+nav a{margin-right:.9em}nav a.on{color:var(--fg);font-weight:bold;text-decoration:none}
+table{border-collapse:collapse}td,th{text-align:left;padding:.1em 1em .1em 0;vertical-align:top}th{color:var(--dim);font-weight:normal}
+table.grid td,table.grid th{border-bottom:1px solid var(--rule);padding:.15em .8em .15em 0}
+.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.note{background:var(--box);border:1px solid var(--rule);padding:.4em .6em;margin:.5em 0}
+input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--rule);padding:.1em .3em}
+button{cursor:pointer}footer{border-top:1px solid var(--rule);margin-top:2em;padding-top:.3em;color:var(--dim)}
+section{display:none}section.show{display:block}
+.mono{font-family:monospace}
+</style>
+</head>
+<body>
+
+<h1>Front door <span class="dim">- access control</span></h1>
+<div class="dim">access-control.local &middot; 10.0.7.78 &middot; up 3d 4h &middot; firmware 0.2.0 &middot; logged in as admin [<a href="#">log out</a>]</div>
+
+<nav>
+<a href="#status">status</a>
+<a href="#log">log</a>
+<a href="#readers">readers</a>
+<a href="#door">door</a>
+<a href="#cards">cards</a>
+<a href="#network">network</a>
+<a href="#security">security</a>
+<a href="#system">system</a>
+</nav>
+
+<!-- ==== LOG ==== -->
+<section id="log" class="p">
+<h2>log</h2>
+<div>show: <a href="#log"><b>all</b></a> | <a href="#log">granted</a> | <a href="#log">denied</a> | <a href="#log">system</a> &nbsp; <a href="#log">download csv</a></div>
+<table class="grid">
+<tr><th>time</th><th>reader</th><th>card</th><th>who</th><th>result</th></tr>
+<tr><td>12-06 14:02:11</td><td>1 front</td><td class="mono">4669983</td><td>jdoe (Jane)</td><td class="ok">granted</td></tr>
+<tr><td>12-06 13:58:40</td><td>2 side</td><td class="mono">5112890</td><td class="dim">-</td><td class="bad">denied: unknown</td></tr>
+<tr><td>12-06 13:41:05</td><td>1 front</td><td class="mono">34359738367</td><td>mbogo (Martin)</td><td class="ok">granted</td></tr>
+<tr><td>12-06 12:00:00</td><td class="dim">-</td><td class="dim">-</td><td class="dim">-</td><td class="dim">card list v42 loaded, 312 cards</td></tr>
+<tr><td>12-06 09:15:22</td><td class="dim">-</td><td class="dim">-</td><td>web: admin</td><td class="dim">door unlocked from web</td></tr>
+</table>
+<p class="dim">Keeps the last 500 events in flash; also sent to syslog.</p>
+</section>
+
+<!-- ==== READERS ==== -->
+<section id="readers" class="p">
+<h2>readers</h2>
+<table class="grid">
+<tr><th>port</th><th>name</th><th>type</th><th>LED</th><th>beep</th><th>last card</th><th></th></tr>
+<tr><td>1 (J5)</td><td>front</td><td>Wiegand</td><td>active low</td><td>active low</td><td class="mono">4669983</td><td><a href="#readers">edit</a></td></tr>
+<tr><td>2 (J6)</td><td>side</td><td>clock-and-data</td><td>active low</td><td>active low</td><td class="mono">5112890</td><td><a href="#readers">edit</a></td></tr>
+</table>
+
+<h2>edit port 1</h2>
+<table>
+<tr><th>name</th><td><input value="front" size="16"></td></tr>
+<tr><th>type</th><td><select><option>Wiegand</option><option>clock-and-data</option><option>off</option></select></td></tr>
+<tr><th>LED line</th><td><label><input type="radio" name="l" checked> active low</label> <label><input type="radio" name="l"> active high</label></td></tr>
+<tr><th>beep line</th><td><label><input type="radio" name="b" checked> active low</label> <label><input type="radio" name="b"> active high</label></td></tr>
+<tr><th>granted</th><td>beep <input value="150" size="4"> ms, LED <input value="500" size="4"> ms</td></tr>
+<tr><th>denied</th><td>2 beeps of <input value="100" size="4"> ms</td></tr>
+</table>
+<p><button>save</button> <button>test beep</button> <button>test LED</button></p>
+
+<h2>learn a card</h2>
+<p><button>start</button> then present a card to any reader (30 s).</p>
+<div class="note mono">
+port 1, Wiegand, 26 bits: 0x23a3f3e<br>
+&nbsp; card list key: 4669983<br>
+&nbsp; H10301: facility 71, card 16159, parity ok<br>
+&nbsp; in card list: yes, jdoe (Jane)
+</div>
+</section>
+
+<!-- ==== DOOR ==== -->
+<section id="door" class="p">
+<h2>door</h2>
+<table>
+<tr><th>lock</th><td>
+<select>
+<option>electric strike, fail-secure (power unlocks)</option>
+<option>electric strike, fail-safe (power locks)</option>
+<option>magnetic lock (power locks)</option>
+<option>relay, pulse only</option>
+</select></td></tr>
+<tr><th>unlock for</th><td><input value="3" size="3"> s</td></tr>
+<tr><th>output</th><td>relay 1 (GPIO38) <span class="dim">- set in firmware</span></td></tr>
+<tr><th>door sensor</th><td><select><option>none</option><option>closed = contact closed</option><option>closed = contact open</option></select> <span class="dim">relock when the door closes</span></td></tr>
+<tr><th>held open alarm</th><td>after <input value="30" size="3"> s <span class="dim">(beep reader, log)</span></td></tr>
+<tr><th>exit button</th><td><select><option>none</option><option>unlocks door</option></select></td></tr>
+</table>
+<div class="note warn">Magnetic locks: codes usually need an exit device and fire alarm release that cut lock power in hardware, independent of this controller.</div>
+<p><button>save</button></p>
+
+<h2>schedule</h2>
+<p class="dim">Times when the door stays unlocked. Needs the clock; set it under network.</p>
+<table class="grid">
+<tr><th>days</th><th>from</th><th>to</th><th></th></tr>
+<tr><td>Tue</td><td>18:00</td><td>22:00</td><td><a href="#door">remove</a></td></tr>
+<tr><td>Sat</td><td>12:00</td><td>18:00</td><td><a href="#door">remove</a></td></tr>
+</table>
+<p><a href="#door">add a time</a></p>
+</section>
+
+<!-- ==== CARDS ==== -->
+<section id="cards" class="p">
+<h2>card list</h2>
+<table>
+<tr><th>version</th><td>42</td></tr>
+<tr><th>cards</th><td>312</td></tr>
+<tr><th>last push</th><td>12-06 12:00:00 from 10.0.7.20</td></tr>
+<tr><th>status</th><td class="ok">ready</td></tr>
+<tr><th>format</th><td>64-bit keys</td></tr>
+</table>
+<p class="dim">The list is pushed by your membership server to PUT /access-db (token in the Authorization header). It isn't edited here.</p>
+
+<h2>look up</h2>
+<p>card <input size="14" placeholder="e.g. 4669983"> or user id <input size="10"> <button>look up</button></p>
+<div class="note">4669983: jdoe, Jane Doe ("Jane")</div>
+</section>
+
+<!-- ==== NETWORK ==== -->
+<section id="network" class="p">
+<h2>network</h2>
+<table>
+<tr><th>wifi</th><td>"shop-net", -58 dBm (good), 10.0.7.78</td></tr>
+<tr><th>mac</th><td class="mono">44:1B:F6:89:10:B0</td></tr>
+<tr><th>hostname</th><td><input value="access-control" size="20"></td></tr>
+<tr><th>controller name</th><td><input value="Front door" size="20"> <span class="dim">used in syslog</span></td></tr>
+<tr><th>syslog server</th><td><input value="10.0.7.10" size="20"> port <input value="514" size="5"></td></tr>
+<tr><th>time</th><td>2026-12-06 14:03:52 PST, from Home Assistant</td></tr>
+<tr><th>NTP server</th><td><input value="pool.ntp.org" size="20"> <span class="dim">used when Home Assistant isn't</span></td></tr>
+</table>
+<p><button>save</button></p>
+
+<h2>change wifi</h2>
+<p>network <input size="20"> password <input type="password" size="16"> <button>connect</button></p>
+<p class="dim">If it can't connect it goes back to "shop-net".</p>
+</section>
+
+<!-- ==== SECURITY ==== -->
+<section id="security" class="p">
+<h2>security</h2>
+<table>
+<tr><th>admin login</th><td>admin, changed 12-01 <a href="#security">change</a></td></tr>
+<tr><th>push token</th><td class="mono">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;3f9a <a href="#security">new token</a> <span class="dim">(shown once)</span></td></tr>
+<tr><th>setup window</th><td>closed <span class="dim">- hotspot, USB setup and default login open for 15 min after power-up</span></td></tr>
+<tr><th>Home Assistant API</th><td>encrypted</td></tr>
+<tr><th>failed logins</th><td>0 since boot</td></tr>
+</table>
+
+<h2>change admin login</h2>
+<table>
+<tr><th>username</th><td><input value="admin" size="16"></td></tr>
+<tr><th>current password</th><td><input type="password" size="16"></td></tr>
+<tr><th>new password</th><td><input type="password" size="16"> <span class="dim">8 to 64 characters</span></td></tr>
+<tr><th>again</th><td><input type="password" size="16"></td></tr>
+</table>
+<p><button>save</button></p>
+</section>
+
+<!-- ==== SYSTEM ==== -->
+<section id="system" class="p">
+<h2>system</h2>
+<table>
+<tr><th>firmware</th><td>0.2.0, ESPHome 2026.11.2, built 12-06</td></tr>
+<tr><th>board</th><td>ESP32-S3, 16 MB flash, 8 MB PSRAM</td></tr>
+<tr><th>memory</th><td>243 KB free</td></tr>
+<tr><th>uptime</th><td>3d 4h 12m</td></tr>
+<tr><th>restart reason</th><td>power on</td></tr>
+</table>
+<p class="dim">Firmware updates: ESPHome OTA (encrypted). Not from this page.</p>
+<p><button>restart</button> <button>restart in safe mode</button></p>
+<p><button>factory reset</button> <span class="dim">erases wifi, the admin login, settings and the card list</span></p>
+</section>
+
+<!-- ==== STATUS (default) ==== -->
+<section id="status" class="p">
+<div class="note warn">Default admin password in use. <a href="#security">Change it</a>.</div>
+<h2>door</h2>
+<table>
+<tr><th>lock</th><td class="ok">locked</td></tr>
+<tr><th>door</th><td>closed</td></tr>
+<tr><th>last open</th><td>14:02 by jdoe (Jane) at reader 1</td></tr>
+</table>
+<p><button>unlock 3 s</button> <button>hold unlocked</button> <button>lock now</button></p>
+
+<h2>readers</h2>
+<table>
+<tr><th>1 front</th><td>Wiegand, last card 14:02 <span class="ok">granted</span></td></tr>
+<tr><th>2 side</th><td>clock-and-data, last card 13:58 <span class="bad">denied</span></td></tr>
+</table>
+
+<h2>card list</h2>
+<p>v42, 312 cards, pushed 12-06 12:00 &middot; <span class="ok">ready</span></p>
+
+<h2>recent</h2>
+<table>
+<tr><td>14:02</td><td class="ok">granted</td><td>jdoe (Jane), reader 1</td></tr>
+<tr><td>13:58</td><td class="bad">denied</td><td>unknown card 5112890, reader 2</td></tr>
+<tr><td>13:41</td><td class="ok">granted</td><td>mbogo (Martin), reader 1</td></tr>
+</table>
+<p><a href="#log">full log</a></p>
+</section>
+
+<footer>
+theme: <a href="#" data-t="system">system</a> | <a href="#" data-t="light">light</a> | <a href="#" data-t="dark">dark</a>
+&middot; esp32-access-control 0.2.0
+</footer>
+
+<script>
+// Theme: system (default), light or dark; kept in localStorage.
+const r=document.documentElement,set=t=>{t==='system'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',t);localStorage.theme=t;
+document.querySelectorAll('[data-t]').forEach(a=>a.style.fontWeight=a.dataset.t===t?'bold':'')};
+set(localStorage.theme||'system');
+document.querySelectorAll('[data-t]').forEach(a=>a.onclick=e=>{e.preventDefault();set(a.dataset.t)});
+// Menu highlight.
+const show=h=>{h=h&&document.querySelector(h+'.p')?h:'#status';
+document.querySelectorAll('section').forEach(x=>x.classList.toggle('show','#'+x.id===h));
+document.querySelectorAll('nav a').forEach(a=>a.className=a.getAttribute('href')===h?'on':'');scrollTo(0,0)};
+document.querySelectorAll('a[href^="#"]').forEach(a=>{const h=a.getAttribute('href');if(h.length>1)a.onclick=e=>{e.preventDefault();try{history.replaceState(null,'',h)}catch(_){}show(h)}});
+window.onhashchange=()=>show(location.hash);show(location.hash);
+</script>
+</body>
+</html>

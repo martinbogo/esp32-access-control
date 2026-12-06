@@ -1,7 +1,10 @@
 # Push authentication: a shared token that authorizes the controller's HTTP
 # endpoints (access database push, unlock logging).
 #
-# Needs: secret `push_auth_token`.
+# Token: set at run time with the "Push Token" text entity (kept in flash,
+# shown masked). Until one is set, pushes are refused. A config may also set
+# `push_auth: token:` (see examples/common/preset-credentials.yaml); the
+# entity's value, when not empty, replaces it.
 # Provides: the `push_auth` component with id `push_auth_cfg`, which
 # access-db.yaml and access-site.yaml reference.
 #
@@ -12,6 +15,7 @@
 #   push_auth_last_attempt_name ("Push Auth Last Attempt")
 #   push_auth_failure_count_name ("Push Auth Failure Count")
 #   push_auth_entity_category (diagnostic)
+#   push_auth_token_name ("Push Token")
 
 substitutions:
   push_auth_header: Authorization
@@ -20,10 +24,10 @@ substitutions:
   push_auth_last_attempt_name: "Push Auth Last Attempt"
   push_auth_failure_count_name: "Push Auth Failure Count"
   push_auth_entity_category: "diagnostic"
+  push_auth_token_name: "Push Token"
 
 push_auth:
   id: push_auth_cfg
-  token: !secret push_auth_token
   header: ${push_auth_header}
   alt_header: ${push_auth_alt_header}
 
@@ -43,3 +47,16 @@ sensor:
     failure_count:
       name: "${push_auth_failure_count_name}"
       entity_category: "${push_auth_entity_category}"
+
+text:
+  - platform: template
+    id: push_auth_token_text
+    name: "${push_auth_token_name}"
+    entity_category: config
+    mode: password
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 128
+    on_value:
+      - lambda: 'id(push_auth_cfg).set_runtime_token(x);'

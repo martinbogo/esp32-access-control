@@ -1,14 +1,35 @@
-# Settings shared by every example. Not built on its own.
+# Settings shared by every example. Not built on its own. Needs no secrets.
+# Examples set `esphome: name:` and `comment:`, the board, and pins, and add
+# components/ as an external component source.
 #
-# Needs these secrets (see examples/secrets.yaml.example): wifi_ssid,
-# wifi_password, api_encryption_key, fallback_ap_password,
-# web_server_username, web_server_password.
-# Examples set `esphome: name:` and `comment:`, the board, and pins.
+# First-time setup, within `base_setup_window` of power-up:
+# - Wi-Fi: join the open hotspot `base_setup_ap_ssid` and pick a network in
+#   its captive portal, or send Wi-Fi details over USB with Improv (e.g.
+#   https://web.esphome.io). Either is kept in flash.
+# - Home Assistant: adopting the device sets its API key (kept in flash). OTA
+#   uses the same key once it is set.
+# - Web: log in with admin/admin and set a new password
+#   (components/web_admin).
+#
+# components/setup_window keeps the window open until the device has joined
+# a network, so it can't lock itself out. Once the window closes on a set-up
+# device, the hotspot no longer starts when Wi-Fi drops, so nobody can use it
+# to point the device elsewhere; USB Improv and a restart still work. A
+# factory reset clears Wi-Fi, the API key and the web login.
+#
+# Boards installed with credentials in secrets.yaml: include
+# preset-credentials.yaml too.
 
 substitutions:
   # Matches the release tag; scripts/bump-version.sh keeps it current.
   project_version: "0.1.0"
-  base_fallback_ap_ssid: "Fallback Hotspot"
+  base_setup_ap_ssid: "Access Control Setup"
+  base_web_default_username: admin
+  base_web_default_password: admin
+  base_web_default_password_name: "Default Web Password"
+  # How long after power-up (or after first joining a network) the setup
+  # hotspot can start and the default web login is accepted.
+  base_setup_window: 15min
 
 esphome:
   min_version: 2026.9.0
@@ -24,23 +45,27 @@ packages:
 logger:
 
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+  # Open, and only while the setup window is open: it is how a new board is
+  # reached before it knows any network.
   ap:
-    ssid: ${base_fallback_ap_ssid}
-    password: !secret fallback_ap_password
+    ssid: ${base_setup_ap_ssid}
 
 captive_portal:
 
+setup_window:
+  id: base_setup_window_cfg
+  timeout: ${base_setup_window}
+
+# Wi-Fi setup over USB (the logger's USB serial port).
+improv_serial:
+
 api:
+  # No key: Home Assistant sets one when it adopts the device.
   encryption:
-    key: !secret api_encryption_key
 
 ota:
+  # Uses the api key once it is set; until then uploads are unencrypted.
   - platform: esphome
-    # Reuses the api key; the OTA password option is deprecated.
-    encryption:
-      key: !secret api_encryption_key
 
 button:
   - platform: safe_mode
@@ -54,10 +79,19 @@ web_server:
   version: 3
   # The web upload page is unencrypted; encrypted OTA covers updates.
   ota: false
+  # web_admin replaces this login at boot with the one kept in flash, or the
+  # default until it has been changed.
   auth:
     type: digest
-    username: !secret web_server_username
-    password: !secret web_server_password
+    username: ${base_web_default_username}
+    password: ${base_web_default_password}
+
+web_admin:
+  default_username: ${base_web_default_username}
+  default_password: ${base_web_default_password}
+  setup_window_id: base_setup_window_cfg
+  default_password_sensor:
+    name: "${base_web_default_password_name}"
 
 time:
   - platform: homeassistant
