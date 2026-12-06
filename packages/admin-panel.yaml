@@ -1,0 +1,30 @@
+# Admin panel at /admin, next to ESPHome's page at /, for settings ESPHome's
+# page doesn't cover (entities stay there). Behind the web login;
+# web_admin keeps /admin for setting the password until the default has been
+# changed. Also adds an SNTP clock, whose first server the panel can change,
+# so the log and schedule have the time without Home Assistant.
+#
+# Needs: web_admin (examples/common/base.yaml), access-log.yaml,
+# door-relays.yaml, access-db.yaml, access-site.yaml, push-auth.yaml.
+#
+# Substitutions (default):
+#   admin_panel_ntp_server (pool.ntp.org)   until one is set in the panel
+#   admin_panel_door_output_label ("relay 1 (${door_relay_1_pin})")
+
+substitutions:
+  admin_panel_ntp_server: pool.ntp.org
+  admin_panel_door_output_label: "relay 1 (${door_relay_1_pin})"
+
+time:
+  - platform: sntp
+    id: admin_panel_sntp
+
+admin_panel:
+  access_log_id: access_log_cfg
+  door_lock_id: door_lock_cfg
+  access_db_id: access_db_cfg
+  access_site_id: access_site_cfg
+  access_syslog_id: access_syslog_cfg
+  push_token_text_id: push_auth_token_text
+  door_output_label: "${admin_panel_door_output_label}"
+  ntp_server: ${admin_panel_ntp_server}

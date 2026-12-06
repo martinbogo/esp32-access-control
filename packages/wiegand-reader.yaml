@@ -33,7 +33,7 @@
 # Substitutions (default):
 #   wiegand_id (wiegand)                      prefix for every id
 #   wiegand_port ("1"), wiegand_reader_name ("front")
-#       how the log names this reader (10 characters for both)
+#       how the admin panel and the log name this reader (10 characters for both)
 #   wiegand_d0_pin, wiegand_d1_pin (required)  reader data lines
 #   wiegand_led_pin, wiegand_beep_pin (required)  reader feedback lines
 #   wiegand_led_inverted ("false"), wiegand_beep_inverted ("false")

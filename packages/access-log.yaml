@@ -1,6 +1,6 @@
 # Event log: the last 500 events (granted, denied, door, system) in flash on
 # the access database's partition, each also sent to syslog. Reader packages
-# register with it.
+# register with it, and the admin panel reads it.
 #
 # Needs: access-db.yaml (`access_db_cfg`), access-site.yaml (`access_syslog_cfg`).
 # Provides: `access_log_cfg`.

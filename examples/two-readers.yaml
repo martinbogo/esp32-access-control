@@ -15,7 +15,7 @@ substitutions:
   door_relay_2_pin: GPIO39
   # Example values on J1, like the relays: a door contact and an exit button,
   # each switching to GND. door-relays.yaml's door_sensor_mode and
-  # door_exit_button_unlocks set what they do.
+  # door_exit_button_unlocks set what they do; the admin panel can change it.
   door_sensor_pin: GPIO40
   door_exit_button_pin: GPIO41
 

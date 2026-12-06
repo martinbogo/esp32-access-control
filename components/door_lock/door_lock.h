@@ -19,8 +19,8 @@
 namespace esphome {
 namespace door_lock {
 
-// Settings from set_settings(), kept in flash. Until it is first called, the
-// defaults from the YAML.
+// Settings kept in flash, edited from the admin panel with set_settings().
+// Until it is first called, the defaults from the YAML.
 struct DoorSettings {
   uint8_t lock_type{static_cast<uint8_t>(LockType::STRIKE_FAIL_SECURE)};
   uint8_t sensor_mode{static_cast<uint8_t>(SensorMode::NONE)};
@@ -32,7 +32,7 @@ struct DoorSettings {
   ScheduleEntry schedule[SCHEDULE_MAX]{};
 };
 
-// A snapshot for a settings UI, which may read it from another task.
+// A snapshot for the admin panel, read from the HTTP task.
 struct DoorStatus {
   bool unlocked{false};
   bool held{false};

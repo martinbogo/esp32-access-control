@@ -17,12 +17,12 @@ Within the setup window (`base_setup_window`, 15min after power-up):
   send Wi-Fi details over USB with Improv, e.g. from https://web.esphome.io in Chrome or
   Edge.
 - Web login: `admin` / `admin`. Until it is changed every page of the web UI is
-  replaced by a set-password page (also at `/admin`, where the login can be changed
-  later), and the web firmware upload is refused. Passwords are 8 to 64 printable
+  replaced by a set-password page, and the web firmware upload is refused. The login
+  can be changed later at `/admin/password` (also `/admin` without the admin panel). Passwords are 8 to 64 printable
   characters and can't be the username, the default or a common password (NIST SP
   800-63B).
-- API key: the board makes a random one on first boot (`device_key`) and `/admin` shows
-  it once the password is changed. Enter it in Home Assistant's "encryption key" field
+- API key: the board makes a random one on first boot (`device_key`) and
+  `/admin/password` shows it once the password is changed. Enter it in Home Assistant's "encryption key" field
   when adding the device. OTA uploads require it: `esphome upload --prompt-ota-key`.
 - Settings entities (config category, in Home Assistant or the web UI): "Push Token"
   (shown masked) and "Syslog Server". Until a token is set, pushes are refused; with no
@@ -78,10 +78,11 @@ Needs `wifi`. Pass its id to `web_admin: setup_window_id:`.
 |--------|---------|---------|
 | `default_username`, `default_password` | admin, admin | the login until it is changed |
 | `setup_window_id` | | accept the default login only while this window is open |
-| `device_key_id` | | show this board's API key at `/admin` after the password is changed |
+| `device_key_id` | | show this board's API key at `/admin/password` after the password is changed |
 | `default_password_sensor` | | binary sensor (problem), on while the default is in use |
 
 Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at boot.
+With `admin_panel`, `/admin` is the panel once the password is set.
 
 ### `door_lock` lock platform
 
@@ -101,8 +102,8 @@ Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at
 Fail-safe strikes and maglocks are powered while locked, from boot. Home Assistant sees
 a lock: lock, unlock (held unlocked; a timed unlock for `pulse`) and open (timed). The
 door sensor tells an opened door from a forced one (opened while locked) and logs both.
-`DoorLock::set_settings()` replaces these values at run time, adds an unlock schedule
-(up to 8 entries, used once the clock is set) and keeps them in flash.
+The admin panel replaces these values at run time, adds an unlock schedule (up to 8
+entries, used once the clock is set) and keeps them in flash.
 
 ### `access_log` component
 
@@ -113,10 +114,31 @@ door sensor tells an opened door from a forced one (opened while locked) and log
 
 Keeps the last 500 events (granted, denied, door, start-up, card list loaded) in PSRAM and the
 last 250 to 500 in flash, in two files appended in turn, so a write never rewrites old
-records. Times are the clock's once it is set (Home Assistant time), else uptime.
+records. Times are the clock's once it is set (Home Assistant or SNTP), else uptime.
 Reader packages register with it (`*_port`, `*_reader_name`); `access-grant.yaml`
 reports each tag. Learn mode (`start_learn()`) reports the next frame from any reader in
 detail: bits, hex, card-list key, H10301 fields and whether the card is in the list.
+The admin panel shows all of it.
+
+### `admin_panel` component
+
+The panel at `/admin` and its JSON API under `/admin/api/`, behind the web login, for
+what ESPHome's page at `/` doesn't do: a status summary, the event log (filters, CSV),
+reader settings (read-only; set in YAML) and learn a card, door settings and schedule,
+card look-up and the last push's source, controller name, syslog port, NTP server,
+Wi-Fi change (the previous network comes back after a minute if the new one fails) and a
+new push token. Entities stay on ESPHome's page. POSTs must be `application/json`, which
+keeps cross-site form posts out.
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `access_log_id`, `door_lock_id`, `access_db_id`, `access_site_id`, `access_syslog_id` | required | what the panel shows and sets |
+| `push_token_text_id` | | the "Push Token" entity; a new token is saved through it |
+| `door_output_label` | | how the status page names the lock's output |
+| `ntp_server` | pool.ntp.org | the SNTP server until one is set in the panel |
+
+Edit `components/admin_panel/admin_page.html`, then run `scripts/build-admin-page.py`,
+which writes the gzipped `admin_page.h`; a pre-commit hook checks that they match.
 
 ## `examples/access-control.yaml`
 
@@ -141,6 +163,7 @@ Bundle that includes the packages below except `door-inputs.yaml`. Set their req
 | `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure), `door_sensor_mode` (contact_closed) |
 | `door-inputs.yaml` | door contact and exit button for the lock (not in the bundle) | `door_sensor_pin`, `door_exit_button_pin` (required) |
 | `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, log entry, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
+| `admin-panel.yaml` | the admin panel at `/admin`, and an SNTP clock | `admin_panel_ntp_server` (pool.ntp.org), `admin_panel_door_output_label` |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |
 
 Every entity name is also a substitution (`*_name`); see each file's header. Packages
@@ -185,8 +208,8 @@ Uploads must finish within 30 seconds (PUT; receive timeouts are retried until t
 A syslog hostname is resolved in the background; until it is known, syslog messages are held (the latest 8) and sent when it resolves, so a grant never waits on DNS. The address is looked up again after a reconnect or a failed send.
 
 A successful tag lookup publishes the matched user, logs it, unlocks the door and sends
-it to syslog. Reader packages also take `*_port` and `*_reader_name`, how the log names
-them.
+it to syslog. Reader packages also take `*_port` and `*_reader_name`, how the panel and
+the log name them.
 
 Access database keys are decimal numbers up to 64 bits, so 26-, 34- and 37-bit Wiegand
 tags all work (ESPHome reports a 37-bit tag as a 35-bit number). Parsing stops at the
@@ -216,7 +239,8 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 `tests/test_aba_track2.py`; the access database index by `tests/test_access_db_index.py`),
 `access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
 `door_lock` (lock; its rules and schedule are tested by `tests/test_door_lock_logic.py`),
-`access_log` (its records, CSV fields and H10301 decode by `tests/test_access_log_record.py`).
+`access_log` (its records, CSV fields and H10301 decode by `tests/test_access_log_record.py`),
+`admin_panel` (the panel at `/admin`).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

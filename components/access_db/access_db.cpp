@@ -12,8 +12,11 @@
 #include <esp_littlefs.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <cinttypes>
 #include <dirent.h>
 #include <esp_random.h>
+#include <lwip/inet.h>
+#include <lwip/sockets.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -374,6 +377,7 @@ void AccessDb::handle_raw_request_(httpd_req_t *req) {
   this->publish_healthy_(loaded);
   this->publish_sync_time_();
   this->publish_status_("ready");
+  this->record_push_(req);
   for (auto &cb : this->loaded_callbacks_) {
     cb(header.version, header.entry_count);
   }
@@ -524,7 +528,7 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
   fclose(db_file);
 
   char buf[96];
-  snprintf(buf, sizeof(buf), "{\"ok\":true,\"version\":%u,\"entries\":%u}", version,
+  snprintf(buf, sizeof(buf), "{\"ok\":true,\"version\":%" PRIu32 ",\"entries\":%u}", version,
            static_cast<unsigned>(entries.size()));
   response_json = buf;
   return true;
@@ -561,7 +565,7 @@ bool AccessDb::load_header_() {
   return true;
 }
 
-AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code) {
+AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code, bool remember) {
   std::lock_guard<std::mutex> lock(this->db_mutex_);
   if (!this->index_loaded_) {
     return {};
@@ -572,13 +576,14 @@ AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code) {
     return {};
   }
   AccessDbLookupResult result = this->lookup_loaded_(key);
-  if (result.found) {
+  result.key = key;
+  if (result.found && remember) {
     this->last_match_ = result;
   }
   return result;
 }
 
-AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid) {
+AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid, bool remember) {
   AccessDbLookupResult result;
   std::lock_guard<std::mutex> lock(this->db_mutex_);
   if (!this->index_loaded_ || uid.empty()) {
@@ -604,7 +609,10 @@ AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid) {
 
     if (candidate.uid == uid) {
       candidate.found = true;
-      this->last_match_ = candidate;
+      candidate.key = rfid;
+      if (remember) {
+        this->last_match_ = candidate;
+      }
       fclose(file);
       return candidate;
     }
@@ -645,6 +653,40 @@ AccessDbLookupResult AccessDb::lookup_loaded_(uint64_t rfid) const {
 
   fclose(file);
   return result;
+}
+
+// Records when a push was loaded and where it came from, for the admin panel.
+void AccessDb::record_push_(httpd_req_t *req) {
+  char when[24] = "";
+  time_t now = time(nullptr);
+  struct tm tm {};
+  if (now >= 1600000000 && localtime_r(&now, &tm) != nullptr) {  // the clock is set (after 2020)
+    strftime(when, sizeof(when), "%m-%d %H:%M:%S", &tm);
+  }
+  // An IPv4 client may show up as an IPv4-mapped IPv6 address.
+  char from[INET_ADDRSTRLEN + 8] = "";
+  struct sockaddr_storage addr {};
+  socklen_t len = sizeof(addr);
+  if (getpeername(httpd_req_to_sockfd(req), reinterpret_cast<struct sockaddr *>(&addr), &len) == 0) {
+#if LWIP_IPV6
+    if (addr.ss_family == AF_INET6) {
+      auto *a6 = reinterpret_cast<struct sockaddr_in6 *>(&addr);
+      if (IN6_IS_ADDR_V4MAPPED(&a6->sin6_addr)) {
+        inet_ntop(AF_INET, &a6->sin6_addr.un.u32_addr[3], from, sizeof(from));
+      }
+    }
+#endif
+    if (addr.ss_family == AF_INET) {
+      inet_ntop(AF_INET, &reinterpret_cast<struct sockaddr_in *>(&addr)->sin_addr, from, sizeof(from));
+    }
+  }
+  std::lock_guard<std::mutex> lock(this->info_mutex_);
+  this->last_push_ = {when, from};
+}
+
+AccessDbPush AccessDb::get_last_push() const {
+  std::lock_guard<std::mutex> lock(this->info_mutex_);
+  return this->last_push_;
 }
 
 // A factory reset clears the preferences (NVS) but not this partition. A

@@ -1,7 +1,7 @@
 # Door sensor (reed switch) and exit button for door-relays.yaml's lock. Both
 # are contacts to GND on an input with the internal pull-up. What they do is
 # set with door-relays.yaml's door_sensor_mode, door_relock_on_close,
-# door_held_open_alarm and door_exit_button_unlocks.
+# door_held_open_alarm and door_exit_button_unlocks, or in the admin panel.
 #
 # Needs: door-relays.yaml (`door_lock_cfg`) and the pins below.
 # Provides: binary sensors `door_sensor` and `door_exit_button`.
