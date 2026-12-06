@@ -75,9 +75,8 @@ class AccessDb : public web_server_idf::AsyncWebHandler, public Component {
   void publish_sync_time_();
   bool build_index_from_json_file_(const std::string &json_path, std::string &response_json);
   bool load_header_();  // caller holds db_mutex_
-  AccessDbLookupResult lookup_loaded_(uint32_t rfid) const;
+  AccessDbLookupResult lookup_loaded_(uint64_t rfid) const;
   bool read_record_at_(FILE *file, uint32_t record_offset, AccessDbLookupResult &result) const;
-  static uint32_t parse_rfid_key_(const std::string &rfid_code);
 
   push_auth::PushAuth *auth_{nullptr};
   std::string path_{"/access-db"};

@@ -16,6 +16,7 @@ No I2C devices on the board.
 - `packages/`: `access-door.yaml` (bundle), `push-auth`, `access-db`, `access-site`,
   `door-relays`, `wiegand-reader`. Board-agnostic; pins are substitutions.
 - `components/`: C++ `access_db`, `access_site`, `access_syslog`, `push_auth`.
+- `tests/`: pytest; compiles the access database index on the host.
 - `examples/simple.yaml`: bring-up config (LED switch, reader LED and beeper,
   Wiegand tag reading). All board and pin choices live in examples.
 - `examples/secrets.yaml.example`: dummy secrets CI builds with.
