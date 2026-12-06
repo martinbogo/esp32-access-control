@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- "Push Token" and "Syslog Server" text entities set the push token and syslog
+  server at run time, kept in flash. No token refuses pushes; no server turns
+  syslog off.
+- `examples/common/preset-site-credentials.yaml`: the push token and syslog
+  server from `secrets.yaml`, for boards installed before they were settings.
+
 - Clock-and-data readers: the `clock_data` component reads ABA Track 2 frames
   (e.g. an HID reader set to clock-and-data) on the Wiegand terminals, DATA on
   D0 and CLOCK on D1, and `packages/clock-data-reader.yaml` wires one up.
@@ -85,6 +91,9 @@ All notable changes to this project are documented here. The format follows
   replaces it in one step.
 
 ### Changed
+
+- `push_auth: token:` and `access_syslog: server:` are now optional, and the
+  `push_auth_token` and `syslog_server` secrets are no longer needed.
 
 - Denied tags now get feedback: two short beeps.
 - Internal ids in `wiegand-reader.yaml` now start with `wiegand_id` (default

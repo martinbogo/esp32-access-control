@@ -28,8 +28,6 @@ CONF_FACILITY = "facility"
 def validate_server(value):
     """An IPv4 address or a hostname; IPv6 literals are not supported."""
     value = cv.string_strict(value).strip()
-    if not value:
-        raise cv.Invalid("server must not be empty")
     if ":" in value or "/" in value or " " in value or "[" in value:
         raise cv.Invalid(
             "server must be an IPv4 address or a hostname (IPv6 addresses, "
@@ -42,7 +40,9 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(AccessSyslog),
-            cv.Required(CONF_SERVER): validate_server,
+            # Optional: a run-time server (set_runtime_server) replaces it;
+            # with neither, syslog is off.
+            cv.Optional(CONF_SERVER, default=""): validate_server,
             cv.Optional(CONF_PORT, default=514): cv.port,
             cv.Required(CONF_ACCESS_DB_ID): cv.use_id("access_db.AccessDb"),
             cv.Required(CONF_AUTH_ID): cv.use_id("push_auth.PushAuth"),

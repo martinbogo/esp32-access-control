@@ -27,13 +27,23 @@ std::string PushAuth::extract_bearer_(const std::string &value) {
   return value;
 }
 
+std::string PushAuth::effective_token_() const {
+  std::lock_guard<std::mutex> lock(this->token_mutex_);
+  return this->runtime_token_.empty() ? this->token_ : this->runtime_token_;
+}
+
 bool PushAuth::validate_token(const std::string &credential) {
-  if (this->token_.empty() || credential.empty()) {
+  const std::string expected = this->effective_token_();
+  if (expected.empty()) {
+    this->record_attempt_("no_token_set");
+    return false;
+  }
+  if (credential.empty()) {
     this->record_attempt_("missing_token");
     return false;
   }
   const std::string token = extract_bearer_(credential);
-  if (secure_equals_(token, this->token_)) {
+  if (secure_equals_(token, expected)) {
     this->record_attempt_("ok");
     return true;
   }
@@ -102,7 +112,7 @@ void PushAuth::dump_config() {
   if (!this->alt_header_.empty()) {
     ESP_LOGCONFIG(TAG, "  Alt Header: %s", this->alt_header_.c_str());
   }
-  ESP_LOGCONFIG(TAG, "  Token: [set]");
+  ESP_LOGCONFIG(TAG, "  Token: %s", this->effective_token_().empty() ? "NOT SET, pushes refused" : "set");
 }
 
 }  // namespace push_auth

@@ -3,9 +3,11 @@
 # "unlocked by <person>" in syslog for a UID in the access database. It only
 # logs: it does not operate the door relay.
 #
-# Needs: secret `syslog_server` (an IPv4 address or a hostname resolved once
-# and cached; IPv6 is not supported); push-auth.yaml (`push_auth_cfg`) and
-# access-db.yaml (`access_db_cfg`).
+# Syslog server: set at run time with the "Syslog Server" text entity (an IPv4
+# address or a hostname, resolved and cached; IPv6 is not supported). Empty
+# means syslog is off. A config may also set `access_syslog: server:`; the
+# entity's value, when not empty, replaces it.
+# Needs: push-auth.yaml (`push_auth_cfg`) and access-db.yaml (`access_db_cfg`).
 # Provides: `access_site_cfg` and `access_syslog_cfg`. Sends the "online"
 # message once Wi-Fi connects.
 #
@@ -16,6 +18,7 @@
 #   access_site_unlock_path (/access-unlock)
 #   access_site_entity_category (diagnostic)
 #   access_site_controller_name_entity_name ("Controller Name")
+#   access_site_syslog_server_name ("Syslog Server")
 
 substitutions:
   access_site_controller_name: "Access Control"
@@ -24,6 +27,7 @@ substitutions:
   access_site_unlock_path: /access-unlock
   access_site_entity_category: "diagnostic"
   access_site_controller_name_entity_name: "Controller Name"
+  access_site_syslog_server_name: "Syslog Server"
 
 esphome:
   min_version: 2025.3.0
@@ -40,7 +44,6 @@ access_site:
 
 access_syslog:
   id: access_syslog_cfg
-  server: !secret syslog_server
   port: ${access_site_syslog_port}
   site_id: access_site_cfg
   access_db_id: access_db_cfg
@@ -54,3 +57,16 @@ text_sensor:
     controller_name:
       name: "${access_site_controller_name_entity_name}"
       entity_category: "${access_site_entity_category}"
+
+text:
+  - platform: template
+    id: access_site_syslog_server_text
+    name: "${access_site_syslog_server_name}"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 253
+    on_value:
+      - lambda: 'id(access_syslog_cfg).set_runtime_server(x);'

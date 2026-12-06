@@ -9,8 +9,13 @@ auth and OTA upload off. Secrets: `wifi_ssid`, `wifi_password`, `api_encryption_
 
 ## `examples/access-control.yaml`
 
-The door controller for the ESP32-S3 board. Also needs secrets `push_auth_token` and
-`syslog_server`. Reader 1 uses D0 = GPIO18, D1 = GPIO17, LED = GPIO16, beep = GPIO15
+The door controller for the ESP32-S3 board. The push token and syslog server are set on
+the device with the "Push Token" (shown masked) and "Syslog Server" settings entities, in
+Home Assistant or the web UI, and kept in flash. Until a token is set, pushes are refused;
+with no server, syslog is off. Boards installed with `push_auth_token` and
+`syslog_server` in `secrets.yaml` keep them by including
+`examples/common/preset-site-credentials.yaml`; the entities, when set, replace them.
+Reader 1 uses D0 = GPIO18, D1 = GPIO17, LED = GPIO16, beep = GPIO15
 (both active low). The door relay pins are required substitutions; the example uses GPIO38 and GPIO39 (J1 exposes IO38 to IO42) as example values, and `door-relays.yaml` is an example package for a relay or strike on the aux header or a satellite board. Set them for your own hardware. GPIO19/20 are the S3's USB pins and must not be used.
 
 Using the packages from your own config: add `external_components` pointing at this repo
@@ -24,9 +29,9 @@ Bundle that includes the six packages below. Set their required substitutions:
 
 | Package | Provides | Main substitutions (default) |
 |---------|----------|------------------------------|
-| `push-auth.yaml` | `push_auth_cfg`; token auth for HTTP endpoints | `push_auth_header` (Authorization), `push_auth_alt_header` (X-Push-Token) |
+| `push-auth.yaml` | `push_auth_cfg`; token auth for HTTP endpoints; "Push Token" entity | `push_auth_header` (Authorization), `push_auth_alt_header` (X-Push-Token) |
 | `access-db.yaml` | `access_db_cfg`; tag database in a LittleFS partition; lookup result entities | `access_db_path` (/access-db), `access_db_max_body_size` (131072), `access_db_partition_label` (storage), `access_db_mount_path` (/storage) |
-| `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); secret `syslog_server` (IPv4 address or hostname; IPv6 not supported) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
+| `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); "Syslog Server" entity (IPv4 address or hostname; IPv6 not supported; empty is off) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
 | `door-relays.yaml` | `door_relay_1/2` switches, `door_unlock_pulse` script | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000) |
 | `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, door pulse and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |

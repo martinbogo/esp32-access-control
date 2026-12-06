@@ -16,7 +16,8 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(PushAuth),
-            cv.Required(CONF_TOKEN): cv.string,
+            # Optional: a run-time token (set_runtime_token) replaces it.
+            cv.Optional(CONF_TOKEN, default=""): cv.sensitive(cv.string),
             cv.Optional(CONF_HEADER, default="Authorization"): cv.string,
             cv.Optional(CONF_ALT_HEADER): cv.string,
         }
