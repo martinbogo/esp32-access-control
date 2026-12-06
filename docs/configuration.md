@@ -3,7 +3,7 @@
 The examples need no secrets: Wi-Fi, the API key, the web password, the push token and
 the syslog server are all set on the device and kept in flash. Shared settings are in
 `examples/common/base.yaml`: `esphome: project:`, esphome-lib diagnostics and restart,
-encrypted `api:` and `ota:` (one key, set by Home Assistant), an open setup hotspot with
+encrypted `api:` and `ota:` (one key, made on the device by `device_key`), an open setup hotspot with
 captive portal, Improv Wi-Fi setup over USB, a setup window, safe mode and factory reset
 buttons, and `web_server` v3 with digest auth (login managed by `web_admin`) and OTA
 upload off.
@@ -16,12 +16,14 @@ Within the setup window (`base_setup_window`, 15min after power-up):
   board with no network starts at once, and pick a network in its captive portal. Or
   send Wi-Fi details over USB with Improv, e.g. from https://web.esphome.io in Chrome or
   Edge.
-- Home Assistant: adopting the device sets the API key. OTA uploads use it from then on;
-  before that they are unencrypted.
 - Web login: `admin` / `admin`. Until it is changed every page of the web UI is
   replaced by a set-password page (also at `/admin`, where the login can be changed
-  later). Passwords are 8 to 64 printable characters and can't be the username, the
-  default or a common password (NIST SP 800-63B).
+  later), and the web firmware upload is refused. Passwords are 8 to 64 printable
+  characters and can't be the username, the default or a common password (NIST SP
+  800-63B).
+- API key: the board makes a random one on first boot (`device_key`) and `/admin` shows
+  it once the password is changed. Enter it in Home Assistant's "encryption key" field
+  when adding the device. OTA uploads require it: `esphome upload --prompt-ota-key`.
 - Settings entities (config category, in Home Assistant or the web UI): "Push Token"
   (shown masked) and "Syslog Server". Until a token is set, pushes are refused; with no
   server, syslog is off.
@@ -34,10 +36,12 @@ Wi-Fi drops, so nobody can knock the device off Wi-Fi and point it at another ne
 and the default login stops working. Only a power-up or the reset button (or USB) opens
 it again: a restart the device does itself, such as ESPHome's reboot after 15 minutes
 without Wi-Fi or the API, keeps it closed, so jamming Wi-Fi can't reopen it. A device
-with no saved network always opens. Improv over USB works at any time. A factory reset (button) clears Wi-Fi, the API key and the web login.
+with no saved network always opens. Improv over USB works at any time. A factory reset (button) clears Wi-Fi and
+the web login, and the board makes a new API key, which Home Assistant then needs.
 
 Risk: the setup hotspot is open, so for those minutes anyone in range can set a new
-board's Wi-Fi or first password. Do first-time setup where that is acceptable.
+board's Wi-Fi or first password, and with it read the API key. Do first-time setup where
+that is acceptable.
 
 ### Boards installed with secrets
 
@@ -46,8 +50,18 @@ keep them reachable after the update, include `examples/common/preset-credential
 (secrets `wifi_ssid`, `wifi_password`, `api_encryption_key`), and for
 `access-control.yaml` also `preset-site-credentials.yaml` (`push_auth_token`,
 `syslog_server`); see `examples/secrets.yaml.example`. Run-time values replace them.
-`simple.yaml` uses the first for the bench board. The `fallback_ap_password` secret is
-no longer used.
+`simple.yaml` uses the first for the bench board. With a key in YAML, `device_key` makes
+none and shows that key. Without the preset, an installed board makes a new key, and Home
+Assistant needs it entered again. The `fallback_ap_password` secret is no longer used.
+
+### `device_key` component
+
+No options. With `api: encryption:` and no `key:`, ESPHome takes a key from the first
+client that sets one; `device_key` makes one on the board first (hardware RNG), and makes
+a new one if a client clears it. It also makes the `esphome` OTA platform refuse
+unencrypted uploads by setting `USE_OTA_ENCRYPTION_REQUIRED`, which ESPHome's own
+`ota: encryption:` rejects for a key set at run time; that part relies on ESPHome
+internals. The key is never logged. Pass its id to `web_admin: device_key_id:`.
 
 ### `setup_window` component
 
@@ -63,6 +77,7 @@ Needs `wifi`. Pass its id to `web_admin: setup_window_id:`.
 |--------|---------|---------|
 | `default_username`, `default_password` | admin, admin | the login until it is changed |
 | `setup_window_id` | | accept the default login only while this window is open |
+| `device_key_id` | | show this board's API key at `/admin` after the password is changed |
 | `default_password_sensor` | | binary sensor (problem), on while the default is in use |
 
 Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at boot.

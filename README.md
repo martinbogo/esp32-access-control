@@ -100,12 +100,14 @@ docker compose run --rm firmware
 ```
 
 Then open https://web.esphome.io in Chrome or Edge, connect the board over USB and upload
-`dist/<name>.factory.bin`. After that, update over the network (OTA).
+`dist/<name>.factory.bin`. After that, update over the network (OTA) with the board's
+API key: `esphome upload --prompt-ota-key <config>`.
 
 First-time setup: join the open "Access Control Setup" hotspot and pick a network, or
-set one from https://web.esphome.io over USB (Improv). Then adopt the board in Home
-Assistant, open its web page and log in as `admin` / `admin`; it asks for a new password
-before anything else. The hotspot and default login work for 15 minutes after the board
+set one from https://web.esphome.io over USB (Improv). Then open its web page and log in
+as `admin` / `admin`; it asks for a new password before anything else, then shows the
+board's API key, which it made itself. Enter that key when adding the board to Home
+Assistant. The hotspot and default login work for 15 minutes after the board
 joins a network or is power-cycled. Set "Push Token" and "Syslog Server" from Home Assistant
 or the web UI. The images hold no credentials. Boards installed with `secrets.yaml`:
 see [docs/configuration.md](docs/configuration.md).

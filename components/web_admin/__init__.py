@@ -11,6 +11,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 import esphome.final_validate as fv
 from esphome.components import binary_sensor, web_server
+from esphome.components.device_key import DeviceKey
 from esphome.components.setup_window import SetupWindow
 from esphome.const import (
     CONF_AUTH,
@@ -32,6 +33,7 @@ CONF_DEFAULT_USERNAME = "default_username"
 CONF_DEFAULT_PASSWORD = "default_password"
 CONF_DEFAULT_PASSWORD_SENSOR = "default_password_sensor"
 CONF_SETUP_WINDOW_ID = "setup_window_id"
+CONF_DEVICE_KEY_ID = "device_key_id"
 
 CONFIG_SCHEMA = cv.All(
     cv.Schema(
@@ -46,6 +48,8 @@ CONFIG_SCHEMA = cv.All(
             ),
             # With a setup_window, the default login works only while it's open.
             cv.Optional(CONF_SETUP_WINDOW_ID): cv.use_id(SetupWindow),
+            # Show this device key's API key to the logged-in admin.
+            cv.Optional(CONF_DEVICE_KEY_ID): cv.use_id(DeviceKey),
             cv.Optional(
                 CONF_DEFAULT_PASSWORD_SENSOR
             ): binary_sensor.binary_sensor_schema(
@@ -86,6 +90,9 @@ async def to_code(config):
     if window_id := config.get(CONF_SETUP_WINDOW_ID):
         window = await cg.get_variable(window_id)
         cg.add(var.set_setup_window(window))
+    if key_id := config.get(CONF_DEVICE_KEY_ID):
+        key = await cg.get_variable(key_id)
+        cg.add(var.set_device_key(key))
     if sensor_config := config.get(CONF_DEFAULT_PASSWORD_SENSOR):
         sens = await binary_sensor.new_binary_sensor(sensor_config)
         cg.add(var.set_default_password_sensor(sens))

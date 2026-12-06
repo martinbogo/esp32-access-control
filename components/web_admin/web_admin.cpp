@@ -115,9 +115,14 @@ bool WebAdmin::canHandle(web_server_idf::AsyncWebServerRequest *request) const {
   if (!this->using_default_) {
     return false;
   }
+  // The web firmware upload, which the captive portal enables while it runs:
+  // not on the default login, which anyone on the open setup hotspot knows.
+  if (url == "/update") {
+    return true;
+  }
 #ifdef USE_CAPTIVE_PORTAL
-  // The setup hotspot's Wi-Fi page stays reachable; joining the hotspot
-  // already needs its password.
+  // The setup hotspot's Wi-Fi page stays reachable, so a new board can be
+  // put on a network before its password is set.
   if (captive_portal::global_captive_portal != nullptr && captive_portal::global_captive_portal->is_active() &&
       captive_portal::global_captive_portal->canHandle(request)) {
     return false;
@@ -273,6 +278,20 @@ void WebAdmin::send_page_(web_server_idf::AsyncWebServerRequest *request) {
   if (this->using_default_) {
     page += "<p class=note>This device still uses the default login. Choose a new password to continue.</p>";
   }
+#ifdef USE_DEVICE_KEY
+  // Only after the default login has been replaced: the key opens the API
+  // and OTA. Base64 characters need no HTML escaping.
+  if (!this->using_default_ && this->device_key_ != nullptr) {
+    const std::string key = this->device_key_->key_base64();
+    if (!key.empty()) {
+      page += "<h3>API key</h3><p><code style='word-break:break-all'>";
+      page += key;
+      page += "</code></p><p>Enter it in Home Assistant when adding this device. OTA updates need it too: "
+              "<code>esphome upload --prompt-ota-key</code>. A factory reset makes a new one.</p>"
+              "<h3>Change login</h3>";
+    }
+  }
+#endif
   std::string form = PAGE_FORM;
   const std::string current = this->using_default_ ? "" : CURRENT_FIELD;
   form.replace(form.find("%CURRENT%"), strlen("%CURRENT%"), current);

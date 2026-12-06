@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format follows
   boot, so a board can't be locked out of setup, and only a power-up or reset
   reopens it, so a self-reboot (e.g. after Wi-Fi is jammed) doesn't. Once it closes, the hotspot no longer starts when Wi-Fi
   drops, so it can't be used to point the device at another network.
+- `device_key` component: the board makes its own random API key on first boot,
+  so nobody on the network can set one first, and `/admin` shows it after the
+  password is changed, for entering in Home Assistant. OTA uploads require
+  encryption with it (`esphome upload --prompt-ota-key`).
 - "Push Token" and "Syslog Server" text entities set the push token and syslog
   server at run time, kept in flash. No token refuses pushes; no server turns
   syslog off.
@@ -107,8 +111,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The examples need no secrets. Wi-Fi comes from the open "Access Control Setup"
-  hotspot or USB Improv, and the API key from Home Assistant when it adopts the
-  device (OTA uses the same key). `push_auth: token:` and `access_syslog: server:`
+  hotspot or USB Improv, and the API key is made on the board (OTA uses the same
+  key and requires encryption). The web firmware upload is refused while the
+  default login is in use. `push_auth: token:` and `access_syslog: server:`
   are now optional. The `fallback_ap_password` secret is no longer used. Installed
   boards: include the preset packages (docs/configuration.md) or they will come
   up on the setup hotspot.

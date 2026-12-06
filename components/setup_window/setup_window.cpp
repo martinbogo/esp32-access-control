@@ -68,8 +68,7 @@ void SetupWindow::loop() {
     if (now + this->timeout_ms_ > this->deadline_ms_) {
       this->deadline_ms_ = now + this->timeout_ms_;
     }
-    ESP_LOGI(TAG, "Joined a network; setup stays open for %u s",
-             (unsigned) ((this->deadline_ms_ - now) / 1000));
+    ESP_LOGI(TAG, "Joined a network; setup stays open for %u s", (unsigned) ((this->deadline_ms_ - now) / 1000));
   }
   if (now > this->deadline_ms_) {
     this->close_(true);

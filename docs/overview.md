@@ -18,7 +18,7 @@ No I2C devices on the board.
   `clock-data-reader` (both use `reader-feedback`). Board-agnostic; pins are substitutions.
   Reader packages prefix every id with `*_id`, so they can be included once per port.
 - `components/`: C++ `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`,
-  `web_admin`, `setup_window`.
+  `web_admin`, `setup_window`, `device_key`.
 - `examples/two-readers.yaml`: Wiegand on reader 1, clock-and-data on reader 2.
 - `tests/`: pytest; compiles the clock-and-data decoder and the access database index
   on the host.
@@ -33,8 +33,9 @@ No I2C devices on the board.
 
 ## Required by the example
 
-- No secrets. Wi-Fi (open setup hotspot or USB Improv), API key, web password, push
-  token and syslog server are set on the device and kept in flash.
+- No secrets. Wi-Fi (open setup hotspot or USB Improv), web password, push token and
+  syslog server are set on the device; the API key is made on it (`device_key`, shown at
+  /admin) and OTA requires it.
 - Web login admin/admin until changed (`web_admin`, forced change). Hotspot and default
   login only in the setup window (`setup_window`), which stays open until Wi-Fi is set.
 - Wiegand needs ESPHome 2025.3 or newer.

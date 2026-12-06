@@ -9,6 +9,9 @@
 #ifdef USE_SETUP_WINDOW
 #include "esphome/components/setup_window/setup_window.h"
 #endif
+#ifdef USE_DEVICE_KEY
+#include "esphome/components/device_key/device_key.h"
+#endif
 
 #include <string>
 
@@ -29,6 +32,9 @@ class WebAdmin : public web_server_idf::AsyncWebHandler, public Component {
   void set_default_password_sensor(binary_sensor::BinarySensor *sensor) { this->default_password_sensor_ = sensor; }
 #ifdef USE_SETUP_WINDOW
   void set_setup_window(setup_window::SetupWindow *window) { this->setup_window_ = window; }
+#endif
+#ifdef USE_DEVICE_KEY
+  void set_device_key(device_key::DeviceKey *key) { this->device_key_ = key; }
 #endif
 
   void setup() override;
@@ -58,6 +64,9 @@ class WebAdmin : public web_server_idf::AsyncWebHandler, public Component {
   binary_sensor::BinarySensor *default_password_sensor_{nullptr};
 #ifdef USE_SETUP_WINDOW
   setup_window::SetupWindow *setup_window_{nullptr};
+#endif
+#ifdef USE_DEVICE_KEY
+  device_key::DeviceKey *device_key_{nullptr};
 #endif
   ESPPreferenceObject pref_;
 

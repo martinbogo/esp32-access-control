@@ -6,17 +6,17 @@
 # - Wi-Fi: join the open hotspot `base_setup_ap_ssid` and pick a network in
 #   its captive portal, or send Wi-Fi details over USB with Improv (e.g.
 #   https://web.esphome.io). Either is kept in flash.
-# - Home Assistant: adopting the device sets its API key (kept in flash). OTA
-#   uses the same key once it is set.
 # - Web: log in with admin/admin and set a new password
-#   (components/web_admin).
+#   (components/web_admin). The admin page then shows the device's API key.
+# - Home Assistant: add the device and enter that key. OTA uploads need it
+#   too (`esphome upload --prompt-ota-key`).
 #
 # components/setup_window keeps the window open until the device has joined
 # a network this boot, so it can't lock itself out. Once the window closes,
 # the hotspot no longer starts when Wi-Fi drops, so nobody can use it to point
 # the device elsewhere. A power-up or reset button reopens it; a reboot the
 # device does itself doesn't. USB Improv works at any time. A
-# factory reset clears Wi-Fi, the API key and the web login.
+# factory reset clears Wi-Fi and the web login and makes a new API key.
 #
 # Boards installed with credentials in secrets.yaml: include
 # preset-credentials.yaml too.
@@ -61,11 +61,15 @@ setup_window:
 improv_serial:
 
 api:
-  # No key: Home Assistant sets one when it adopts the device.
+  # No key here: device_key makes one on the device.
   encryption:
 
+# A random API key made on first boot, shown at /admin after login; enter
+# it in Home Assistant. OTA uploads require it (--prompt-ota-key).
+device_key:
+  id: base_device_key
+
 ota:
-  # Uses the api key once it is set; until then uploads are unencrypted.
   - platform: esphome
 
 button:
@@ -91,6 +95,7 @@ web_admin:
   default_username: ${base_web_default_username}
   default_password: ${base_web_default_password}
   setup_window_id: base_setup_window_cfg
+  device_key_id: base_device_key
   default_password_sensor:
     name: "${base_web_default_password_name}"
 
