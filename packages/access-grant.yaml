@@ -4,7 +4,7 @@
 # `access_granted`.
 #
 # Needs: access-db.yaml (`access_db_cfg`, `matched_user_*`, `access_granted`),
-# door-relays.yaml (`door_unlock_pulse`) and access-site.yaml
+# door-relays.yaml (`door_lock_cfg`) and access-site.yaml
 # (`access_syslog_cfg`).
 # Provides: script `access_grant_check` (parameters `code`, the credential as
 # the reader reports it, and `reader`, the reader's id) and text sensor
@@ -34,7 +34,9 @@ script:
             id(matched_user_name).publish_state(result.name);
             id(matched_user_nickname).publish_state(result.nickname);
             id(access_granted).publish_state(true);
-            id(door_unlock_pulse).execute();
+            // Shown in the door's log lines: the nickname, else the name.
+            const std::string &who = !result.nickname.empty() ? result.nickname : result.name;
+            id(door_lock_cfg).unlock_timed(0, who.empty() ? result.uid : who);
             id(access_syslog_cfg).send_door_opened();
           } else {
             id(matched_user_uid).publish_state("");
