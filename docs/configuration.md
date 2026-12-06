@@ -27,11 +27,14 @@ Within the setup window (`base_setup_window`, 15min after power-up):
   server, syslog is off.
 
 The window (`components/setup_window`) never closes before the device has joined a
-network, so a board can't lock itself out of setup; once it joins, the window runs at
-least another `base_setup_window`. After it closes, the hotspot no longer starts when
+network during this boot, so a board that was never set up, or whose network is gone,
+can't lock itself out; once it joins, the window runs at least another
+`base_setup_window`. After it closes, the hotspot no longer starts when
 Wi-Fi drops, so nobody can knock the device off Wi-Fi and point it at another network,
-and the default login stops working. A restart opens the window again; Improv over USB
-works at any time. A factory reset (button) clears Wi-Fi, the API key and the web login.
+and the default login stops working. Only a power-up or the reset button (or USB) opens
+it again: a restart the device does itself, such as ESPHome's reboot after 15 minutes
+without Wi-Fi or the API, keeps it closed, so jamming Wi-Fi can't reopen it. A device
+with no saved network always opens. Improv over USB works at any time. A factory reset (button) clears Wi-Fi, the API key and the web login.
 
 Risk: the setup hotspot is open, so for those minutes anyone in range can set a new
 board's Wi-Fi or first password. Do first-time setup where that is acceptable.

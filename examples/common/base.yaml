@@ -12,9 +12,10 @@
 #   (components/web_admin).
 #
 # components/setup_window keeps the window open until the device has joined
-# a network, so it can't lock itself out. Once the window closes on a set-up
-# device, the hotspot no longer starts when Wi-Fi drops, so nobody can use it
-# to point the device elsewhere; USB Improv and a restart still work. A
+# a network this boot, so it can't lock itself out. Once the window closes,
+# the hotspot no longer starts when Wi-Fi drops, so nobody can use it to point
+# the device elsewhere. A power-up or reset button reopens it; a reboot the
+# device does itself doesn't. USB Improv works at any time. A
 # factory reset clears Wi-Fi, the API key and the web login.
 #
 # Boards installed with credentials in secrets.yaml: include

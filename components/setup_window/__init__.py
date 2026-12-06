@@ -1,11 +1,13 @@
-"""Setup window: how long after power-up the device can be set up.
+"""Setup window: when the device can be set up.
 
 While open, the Wi-Fi fallback hotspot (and captive portal) may start and
-web_admin accepts the default login. A device with no Wi-Fi network stays open
-until it has one; after that the window lasts `timeout` from boot, or from
-first joining a network, and closing it turns the fallback hotspot off until
-restart. Used instead of ESPHome's `provisioning:`, whose window closes only on
-an unprovisioned device and leaves a provisioned one's hotspot available.
+web_admin accepts the default login. It never closes before the device has
+joined a network during this boot; after that it lasts `timeout` from boot or
+from joining, whichever is later, and closing it turns the fallback hotspot
+off. Only a power-up or a reset from the button or USB opens it again, so a
+restart the device does itself (e.g. Wi-Fi reboot timeout) doesn't. Used
+instead of ESPHome's `provisioning:`, whose window closes only on an
+unprovisioned device and leaves a provisioned one's hotspot available.
 """
 
 import esphome.codegen as cg
@@ -18,12 +20,18 @@ DEPENDENCIES = ["wifi"]
 setup_window_ns = cg.esphome_ns.namespace("setup_window")
 SetupWindow = setup_window_ns.class_("SetupWindow", cg.Component)
 
-CONFIG_SCHEMA = cv.Schema(
-    {
-        cv.GenerateID(): cv.declare_id(SetupWindow),
-        cv.Optional(CONF_TIMEOUT, default="15min"): cv.positive_not_null_time_period,
-    }
-).extend(cv.COMPONENT_SCHEMA)
+CONFIG_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(SetupWindow),
+            cv.Optional(
+                CONF_TIMEOUT, default="15min"
+            ): cv.positive_not_null_time_period,
+        }
+    ).extend(cv.COMPONENT_SCHEMA),
+    # Reads the ESP32 reset reason.
+    cv.only_on_esp32,
+)
 
 
 async def to_code(config):

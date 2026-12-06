@@ -106,7 +106,7 @@ First-time setup: join the open "Access Control Setup" hotspot and pick a networ
 set one from https://web.esphome.io over USB (Improv). Then adopt the board in Home
 Assistant, open its web page and log in as `admin` / `admin`; it asks for a new password
 before anything else. The hotspot and default login work for 15 minutes after the board
-joins a network or is restarted. Set "Push Token" and "Syslog Server" from Home Assistant
+joins a network or is power-cycled. Set "Push Token" and "Syslog Server" from Home Assistant
 or the web UI. The images hold no credentials. Boards installed with `secrets.yaml`:
 see [docs/configuration.md](docs/configuration.md).
 

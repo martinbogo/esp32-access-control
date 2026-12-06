@@ -17,8 +17,9 @@ All notable changes to this project are documented here. The format follows
   `tests/test_web_admin_rules.py`.
 - `setup_window` component: the setup hotspot and the default web login are
   available for 15 minutes (`base_setup_window`) after power-up or after first
-  joining a network. It never closes on a device with no network, so a board can't
-  be locked out of setup. Once it closes, the hotspot no longer starts when Wi-Fi
+  joining a network. It never closes before the device has joined a network that
+  boot, so a board can't be locked out of setup, and only a power-up or reset
+  reopens it, so a self-reboot (e.g. after Wi-Fi is jammed) doesn't. Once it closes, the hotspot no longer starts when Wi-Fi
   drops, so it can't be used to point the device at another network.
 - "Push Token" and "Syslog Server" text entities set the push token and syslog
   server at run time, kept in flash. No token refuses pushes; no server turns
