@@ -9,6 +9,10 @@
 #include "esphome/core/defines.h"
 #include "esphome/core/preferences.h"
 
+#ifdef USE_ACCESS_LOG
+#include "esphome/components/access_log/access_log.h"
+#endif
+
 #include <mutex>
 #include <string>
 
@@ -52,6 +56,9 @@ class DoorLock : public lock::Lock, public Component {
   void set_default_relock_on_close(bool b) { this->defaults_.relock_on_close = b; }
   void set_default_held_open_s(uint16_t s) { this->defaults_.held_open_s = s; }
   void set_default_exit_unlocks(bool b) { this->defaults_.exit_unlocks = b; }
+#ifdef USE_ACCESS_LOG
+  void set_access_log(access_log::AccessLog *log) { this->log_ = log; }
+#endif
 
   // Early, so a fail-safe lock or maglock is locked as soon as possible.
   float get_setup_priority() const override { return setup_priority::HARDWARE; }
@@ -85,6 +92,9 @@ class DoorLock : public lock::Lock, public Component {
   output::BinaryOutput *output_2_{nullptr};
   binary_sensor::BinarySensor *sensor_{nullptr};
   binary_sensor::BinarySensor *exit_{nullptr};
+#ifdef USE_ACCESS_LOG
+  access_log::AccessLog *log_{nullptr};
+#endif
   ESPPreferenceObject pref_;
   DoorSettings defaults_{};
   DoorSettings settings_{};
@@ -105,6 +115,7 @@ class DoorLock : public lock::Lock, public Component {
   bool last_exit_{false};
   uint32_t opened_at_{0};
   uint32_t relocked_at_{0};
+  uint32_t last_held_beep_{0};
   bool held_open_logged_{false};
   uint32_t last_schedule_check_{0};
   std::string unlock_who_;

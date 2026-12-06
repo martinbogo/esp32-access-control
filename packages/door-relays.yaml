@@ -9,7 +9,7 @@
 # Needs: the pin(s) below. They are a required substitution that the including
 # config sets for its own hardware (examples/access-control.yaml uses GPIO38
 # and GPIO39 as example values; J1 exposes IO38 to IO42; GPIO19 and GPIO20 are
-# the S3's USB pins).
+# the S3's USB pins). access-log.yaml (`access_log_cfg`) for door events.
 # Provides: lock `door_lock_cfg`, which access-grant.yaml unlocks on a granted
 # tag. Door sensor and exit button: door-inputs.yaml.
 #
@@ -25,7 +25,7 @@
 #   door_sensor_mode (contact_closed)     default: contact_closed, contact_open
 #                                         or none (sensor ignored)
 #   door_relock_on_close ("true")         default: relock when the door closes
-#   door_held_open_alarm ("0s")           default: log "held open" after; 0s off
+#   door_held_open_alarm ("0s")           default: beep after held open; 0s off
 #   door_exit_button_unlocks ("true")     default: the exit button unlocks
 
 substitutions:
@@ -65,3 +65,4 @@ lock:
     relock_on_close: ${door_relock_on_close}
     held_open_alarm: ${door_held_open_alarm}
     exit_button_unlocks: ${door_exit_button_unlocks}
+    access_log_id: access_log_cfg

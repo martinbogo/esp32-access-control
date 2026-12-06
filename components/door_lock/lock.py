@@ -20,6 +20,7 @@ CONF_DOOR_SENSOR = "door_sensor"
 CONF_EXIT_BUTTON = "exit_button"
 CONF_LOCK_TYPE = "lock_type"
 CONF_UNLOCK_TIME = "unlock_time"
+CONF_ACCESS_LOG_ID = "access_log_id"
 CONF_OUTPUT_COUNT = "output_count"
 CONF_DOOR_SENSOR_MODE = "door_sensor_mode"
 CONF_RELOCK_ON_CLOSE = "relock_on_close"
@@ -70,6 +71,9 @@ CONFIG_SCHEMA = cv.All(
                 cv.Range(max=cv.TimePeriod(seconds=3600)),
             ),
             cv.Optional(CONF_EXIT_BUTTON_UNLOCKS, default=True): cv.boolean,
+            cv.Optional(CONF_ACCESS_LOG_ID): cv.use_id(
+                cg.esphome_ns.namespace("access_log").class_("AccessLog")
+            ),
         }
     )
     .extend(cv.COMPONENT_SCHEMA),
@@ -97,3 +101,5 @@ async def to_code(config):
     cg.add(var.set_default_relock_on_close(config[CONF_RELOCK_ON_CLOSE]))
     cg.add(var.set_default_held_open_s(config[CONF_HELD_OPEN_ALARM].total_seconds))
     cg.add(var.set_default_exit_unlocks(config[CONF_EXIT_BUTTON_UNLOCKS]))
+    if CONF_ACCESS_LOG_ID in config:
+        cg.add(var.set_access_log(await cg.get_variable(config[CONF_ACCESS_LOG_ID])))

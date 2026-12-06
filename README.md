@@ -24,8 +24,8 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 | `examples/simple.yaml` | ESPHome config for bring-up: LED switch, reader LED and beeper, Wiegand tag reading |
 | `examples/common/base.yaml` | Settings every example shares: encrypted API and OTA, recovery, web server |
 | `packages/` | Board-agnostic ESPHome packages for the door controller; pins come from the including config |
-| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key`, `door_lock` |
-| `tests/` | pytest tests; compile and check the clock-and-data decoder, the access database index, the web password rules and the door lock rules on the host |
+| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key`, `door_lock`, `access_log` |
+| `tests/` | pytest tests; compile and check the clock-and-data decoder, the access database index, the web password rules, the door lock rules and the log records on the host |
 | `case/` | OpenSCAD design for a wall or desk kiosk in portrait and landscape layouts; see [case/README.md](case/README.md) |
 | `datasheets/` | Manufacturer datasheets, each with a license note |
 | `docs/` | [Overview](docs/overview.md) and [configuration reference](docs/configuration.md) |

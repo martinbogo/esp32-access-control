@@ -17,7 +17,7 @@
 # the device elsewhere. A power-up or reset button reopens it; a reboot the
 # device does itself doesn't. USB Improv works at any time. A
 # factory reset clears Wi-Fi and the web login, makes a new API key, and
-# erases the card list.
+# erases the card list and the event log.
 #
 # Boards installed with credentials in secrets.yaml: include
 # preset-credentials.yaml too.

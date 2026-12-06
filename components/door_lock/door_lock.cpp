@@ -11,6 +11,8 @@ namespace door_lock {
 
 static const char *const TAG = "door_lock";
 static constexpr uint32_t SETTINGS_VERSION = 1;
+// While the door is held open past the alarm time, the readers beep this often.
+static constexpr uint32_t HELD_BEEP_INTERVAL_MS = 10000;
 // A door that opens this soon after relocking was let go late, not forced.
 static constexpr uint32_t FORCED_GRACE_MS = 2000;
 // Earlier than this (September 2020), the clock hasn't been set yet.
@@ -70,6 +72,11 @@ void DoorLock::dump_config() {
 
 void DoorLock::event_(const std::string &text, const std::string &who) {
   ESP_LOGI(TAG, "%s%s%s", text.c_str(), who.empty() ? "" : " by ", who.c_str());
+#ifdef USE_ACCESS_LOG
+  if (this->log_ != nullptr) {
+    this->log_->log(access_log::EventKind::DOOR, text, who);
+  }
+#endif
 }
 
 bool DoorLock::door_closed_() const {
@@ -239,6 +246,15 @@ void DoorLock::loop() {
       if (!this->held_open_logged_) {
         this->held_open_logged_ = true;
         this->event_("held open");
+        this->last_held_beep_ = now - HELD_BEEP_INTERVAL_MS;
+      }
+      if (now - this->last_held_beep_ >= HELD_BEEP_INTERVAL_MS) {
+        this->last_held_beep_ = now;
+#ifdef USE_ACCESS_LOG
+        if (this->log_ != nullptr) {
+          this->log_->beep_all();
+        }
+#endif
       }
     }
   }

@@ -374,6 +374,9 @@ void AccessDb::handle_raw_request_(httpd_req_t *req) {
   this->publish_healthy_(loaded);
   this->publish_sync_time_();
   this->publish_status_("ready");
+  for (auto &cb : this->loaded_callbacks_) {
+    cb(header.version, header.entry_count);
+  }
 
   if (this->version_sensor_ != nullptr) {
     this->version_sensor_->publish_state(header.version);
@@ -646,8 +649,8 @@ AccessDbLookupResult AccessDb::lookup_loaded_(uint64_t rfid) const {
 
 // A factory reset clears the preferences (NVS) but not this partition. A
 // random id kept in both tells them apart: the file without the preference
-// means the device was reset, so the card list goes too, whichever way the
-// reset was done. A board upgraded from firmware without this has neither,
+// means the device was reset, so the card list and the event log go too,
+// whichever way the reset was done. A board upgraded from firmware without this has neither,
 // and keeps its list.
 void AccessDb::check_factory_reset_() {
   const std::string id_path = this->mount_path_ + "/nvs-id";
@@ -664,7 +667,7 @@ void AccessDb::check_factory_reset_() {
     return;
   }
   if (have_file && !have_pref) {
-    ESP_LOGW(TAG, "Factory reset: erasing the card list");
+    ESP_LOGW(TAG, "Factory reset: erasing the card list and the event log");
     // Every file on the partition, so files added later go too.
     if (DIR *dir = opendir(this->mount_path_.c_str())) {
       while (struct dirent *entry = readdir(dir)) {

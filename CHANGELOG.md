@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `access_log` component (`packages/access-log.yaml`): the last 500 events
+  (granted, denied, door, start-up, card list loaded) in PSRAM and the last 250 to 500 in
+  flash, each also sent to syslog. Reader packages register with it, and learn
+  mode reports the next card read in detail. The door lock logs to it and beeps
+  every reader while the door is held open. Host tests in
+  `tests/test_access_log_record.py`.
+
 - `door_lock` lock platform: drives the door relay outputs for a fail-secure or
   fail-safe strike, a maglock or a plain pulse, with an optional door sensor and
   exit button (`packages/door-inputs.yaml`). Logs opened, forced open and held
@@ -126,7 +133,7 @@ All notable changes to this project are documented here. The format follows
   longer used. Installed boards must include the presets (docs/configuration.md)
   or they come up on the setup hotspot with a new API key.
 - The web firmware upload is refused while the default login is in use.
-- A factory reset also erases the card list.
+- A factory reset also erases the card list and the event log.
 
 - `push_auth: token:` and `access_syslog: server:` are now optional, and the
   `push_auth_token` and `syslog_server` secrets are no longer needed.
