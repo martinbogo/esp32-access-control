@@ -24,8 +24,8 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 | `examples/simple.yaml` | ESPHome config for bring-up: LED switch, reader LED and beeper, Wiegand tag reading |
 | `examples/common/base.yaml` | Settings every example shares: encrypted API and OTA, recovery, web server |
 | `packages/` | Board-agnostic ESPHome packages for the door controller; pins come from the including config |
-| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data` |
-| `tests/` | pytest tests; compile and check the clock-and-data decoder and the access database index on the host |
+| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key` |
+| `tests/` | pytest tests; compile and check the clock-and-data decoder, the access database index and the web password rules on the host |
 | `case/` | OpenSCAD design for a wall or desk kiosk in portrait and landscape layouts; see [case/README.md](case/README.md) |
 | `datasheets/` | Manufacturer datasheets, each with a license note |
 | `docs/` | [Overview](docs/overview.md) and [configuration reference](docs/configuration.md) |
@@ -80,7 +80,7 @@ Datasheets: [TXS0108E level shifter](datasheets/txs0108e.pdf),
 Requires Docker. Nothing else needs installing.
 
 ```bash
-cp examples/secrets.yaml.example examples/secrets.yaml   # then edit it (generate a real api key)
+cp examples/secrets.yaml.example examples/secrets.yaml   # only simple.yaml uses it
 docker compose run --rm validate      # esphome config on every example
 docker compose run --rm build         # compile every example
 docker compose run --rm lint          # all pre-commit checks, like CI
@@ -100,8 +100,17 @@ docker compose run --rm firmware
 ```
 
 Then open https://web.esphome.io in Chrome or Edge, connect the board over USB and upload
-`dist/<name>.factory.bin`. After that, update over the network (OTA). The images contain
-your Wi-Fi credentials; don't share them.
+`dist/<name>.factory.bin`. After that, update over the network (OTA) with the board's
+API key: `esphome upload --prompt-ota-key <config>`.
+
+First-time setup: join the open "Access Control Setup" hotspot and pick a network, or
+set one from https://web.esphome.io over USB (Improv). Open the board's web page and log
+in as `admin` / `admin`. It asks for a new password, then shows the API key the board
+made for itself; enter that key when adding the board to Home Assistant. The hotspot and
+default login work for 15 minutes after power-up or after the board joins a network. Set
+"Push Token" and "Syslog Server" from Home Assistant or the web UI. The images hold no
+credentials. Boards installed with `secrets.yaml`: see
+[docs/configuration.md](docs/configuration.md).
 
 ## Case
 
