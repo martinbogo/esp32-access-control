@@ -4,7 +4,6 @@
 #include "esphome/components/access_log/access_log.h"
 #include "esphome/components/access_site/access_site.h"
 #include "esphome/components/access_syslog/access_syslog.h"
-#include "esphome/components/button/button.h"
 #include "esphome/components/door_lock/door_lock.h"
 #include "esphome/components/text/text.h"
 #include "esphome/components/web_admin/web_admin.h"
@@ -34,9 +33,6 @@ class AdminPanel : public web_server_idf::AsyncWebHandler, public Component {
   void set_site(access_site::AccessSite *s) { this->site_ = s; }
   void set_syslog(access_syslog::AccessSyslog *s) { this->syslog_ = s; }
   void set_push_token_text(text::Text *t) { this->token_text_ = t; }
-  void set_syslog_server_text(text::Text *t) { this->syslog_text_ = t; }
-  void set_safe_mode_button(button::Button *b) { this->safe_mode_button_ = b; }
-  void set_factory_reset_button(button::Button *b) { this->factory_reset_button_ = b; }
   void set_door_output_label(const std::string &s) { this->output_label_ = s; }
   void set_default_ntp(const std::string &s) { this->default_ntp_ = s; }
 
@@ -73,9 +69,6 @@ class AdminPanel : public web_server_idf::AsyncWebHandler, public Component {
   access_site::AccessSite *site_{nullptr};
   access_syslog::AccessSyslog *syslog_{nullptr};
   text::Text *token_text_{nullptr};
-  text::Text *syslog_text_{nullptr};
-  button::Button *safe_mode_button_{nullptr};
-  button::Button *factory_reset_button_{nullptr};
   std::string output_label_;
   std::string default_ntp_{"pool.ntp.org"};
 

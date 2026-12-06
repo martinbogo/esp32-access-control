@@ -108,14 +108,14 @@ each tag. Learn mode (from the panel) reports the next card in detail.
 
 ### `admin_panel` component
 
-The panel at `/admin` and its JSON API under `/admin/api/`, behind the web login. POSTs
-must be `application/json`. Takes the ids of `access_log`, the door lock, `access_db`,
-`access_site` and `access_syslog`; optional `push_token_text_id` and
-`syslog_server_text_id` (it sets those entities), `safe_mode_button_id`,
-`factory_reset_button_id`, `door_output_label`, and `ntp_server` (default
-pool.ntp.org; the panel can change it). The panel's factory reset also erases the card
-list and the log. Not in the panel: hostname, reader settings (YAML), firmware upload
-(encrypted OTA). Edit `components/admin_panel/admin_page.html`, then run
+The panel at `/admin` and its JSON API under `/admin/api/`, behind the web login, for
+what ESPHome's page doesn't do: the event log, learn a card, door settings and schedule,
+card look-up and the last push's source, controller name, syslog port, NTP server, Wi-Fi
+change and a new push token. A status page sums up the lock and recent events.
+Entities (lock, buttons, sensors, "Syslog Server") stay on ESPHome's page. POSTs must be
+`application/json`. Takes the ids of `access_log`, the door lock, `access_db`,
+`access_site` and `access_syslog`; optional `push_token_text_id` (it sets that entity),
+`door_output_label`, and `ntp_server` (default pool.ntp.org; the panel can change it). Edit `components/admin_panel/admin_page.html`, then run
 `scripts/build-admin-page.py`; a pre-commit hook checks the header matches.
 
 ## `examples/access-control.yaml`
@@ -186,6 +186,9 @@ older firmware is still used, except that tags over 32 bits don't match in it.
 | `min_bits` | 10 | shorter bursts are ignored as noise |
 | `on_tag` | | `x`: the decoded ABA Track 2 data, as a string |
 | `on_raw` | | `x`: every frame's bits as a string of `0` and `1`, before decoding |
+
+A factory reset, from any button, also erases the card list and the event log: on the
+next boot `access_db` finds the id it keeps in a file no longer in the preferences.
 
 Uploads must finish within 30 seconds (PUT; receive timeouts are retried until then) or are rejected with 408; a connection that drops mid-upload is cleaned up and the status shows `connection_lost` or `upload_stalled`. The access database and unlock endpoints take POST bodies as `application/json` (ESPHome hands form-encoded bodies to the handler differently, so a form content type is rejected).
 

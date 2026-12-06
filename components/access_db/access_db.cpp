@@ -4,6 +4,8 @@
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "esphome/core/application.h"
 #include "esphome/core/hal.h"
+#include "esphome/core/helpers.h"
+#include "esphome/core/preferences.h"
 #include "esphome/core/log.h"
 
 #include <ArduinoJson.h>
@@ -11,6 +13,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <cinttypes>
+#include <dirent.h>
+#include <esp_random.h>
 #include <lwip/inet.h>
 #include <lwip/sockets.h>
 
@@ -69,6 +73,7 @@ void AccessDb::setup() {
     this->mark_failed();
     return;
   }
+  this->check_factory_reset_();
 
   bool loaded;
   LoadedHeader header;
@@ -689,6 +694,46 @@ AccessDbInfo AccessDb::get_info() const {
   info.last_push = this->last_push_;
   info.last_push_from = this->last_push_from_;
   return info;
+}
+
+// A factory reset clears the preferences (NVS) but not this partition. A
+// random id kept in both tells them apart: the file without the preference
+// means the device was reset, so the card list and the event log go too,
+// whichever way the reset was done.
+void AccessDb::check_factory_reset_() {
+  const std::string id_path = this->mount_path_ + "/nvs-id";
+  auto pref = global_preferences->make_preference<uint32_t>(fnv1_hash("access_db_nvs_id"), true);
+  uint32_t nvs_id = 0;
+  uint32_t file_id = 0;
+  const bool have_pref = pref.load(&nvs_id) && nvs_id != 0;
+  bool have_file = false;
+  if (FILE *f = fopen(id_path.c_str(), "rb")) {
+    have_file = fread(&file_id, sizeof(file_id), 1, f) == 1;
+    fclose(f);
+  }
+  if (have_pref && have_file && nvs_id == file_id) {
+    return;
+  }
+  if (have_file && !have_pref) {
+    ESP_LOGW(TAG, "Factory reset: erasing the card list and the event log");
+    if (DIR *dir = opendir(this->mount_path_.c_str())) {
+      while (struct dirent *entry = readdir(dir)) {
+        if (entry->d_type == DT_REG) {
+          remove((this->mount_path_ + "/" + entry->d_name).c_str());
+        }
+      }
+      closedir(dir);
+    }
+  }
+  if (!have_pref) {
+    nvs_id = esp_random() | 1;
+    pref.save(&nvs_id);
+    global_preferences->sync();
+  }
+  if (FILE *f = fopen(id_path.c_str(), "wb")) {
+    fwrite(&nvs_id, sizeof(nvs_id), 1, f);
+    fclose(f);
+  }
 }
 
 void AccessDb::erase() {

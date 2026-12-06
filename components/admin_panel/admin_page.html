@@ -37,7 +37,6 @@ section{display:none}section.show{display:block}
 <a href="#cards">cards</a>
 <a href="#network">network</a>
 <a href="#security">security</a>
-<a href="#system">system</a>
 </nav>
 
 <div id="msg" class="note"></div>
@@ -46,14 +45,9 @@ section{display:none}section.show{display:block}
 <h2>door</h2>
 <table>
 <tr><th>lock</th><td id="s-lock"></td></tr>
-<tr id="s-door-row"><th>door</th><td id="s-door"></td></tr>
 <tr><th>last open</th><td id="s-last"></td></tr>
 </table>
-<p><button data-act="unlock" id="b-unlock">unlock</button> <button data-act="hold" id="b-hold">hold unlocked</button> <button data-act="lock">lock now</button></p>
-<h2>readers</h2>
-<table id="s-readers"></table>
-<h2>card list</h2>
-<p id="s-cards"></p>
+<p class="dim">Lock, unlock and the door contact are on <a href="/">ESPHome's page</a> and in Home Assistant.</p>
 <h2>recent</h2>
 <table id="s-recent"></table>
 <p><a href="#log">full log</a></p>
@@ -70,7 +64,7 @@ section{display:none}section.show{display:block}
 <section id="readers" class="p">
 <h2>readers</h2>
 <table class="grid" id="r-table"></table>
-<p class="dim">Names, types and polarity are set in the firmware config.</p>
+<p class="dim">Set in the firmware config. Last tags, the LED and the beeper are on <a href="/">ESPHome's page</a>.</p>
 <h2>learn a card</h2>
 <p><button id="learn">start</button> then show a card to any reader (30 s).</p>
 <div class="note mono" id="learn-out" hidden></div>
@@ -107,12 +101,9 @@ from <input id="sc-from" size="5" placeholder="18:00"> to <input id="sc-to" size
 <section id="cards" class="p">
 <h2>card list</h2>
 <table>
-<tr><th>version</th><td id="c-version"></td></tr>
-<tr><th>cards</th><td id="c-count"></td></tr>
 <tr><th>last push</th><td id="c-push"></td></tr>
-<tr><th>status</th><td id="c-status"></td></tr>
 </table>
-<p class="dim">Your membership server pushes the list to PUT /access-db (token in the Authorization header). It isn't edited here.</p>
+<p class="dim">Your membership server pushes the list to PUT /access-db (token in the Authorization header). It isn't edited here. Version, count and status are on <a href="/">ESPHome's page</a>.</p>
 <h2>look up</h2>
 <p>card <input id="c-card" size="14" placeholder="e.g. 4669983"> or user id <input id="c-uid" size="10"> <button id="c-look">look up</button></p>
 <div class="note" id="c-out" hidden></div>
@@ -121,11 +112,8 @@ from <input id="sc-from" size="5" placeholder="18:00"> to <input id="sc-to" size
 <section id="network" class="p">
 <h2>network</h2>
 <table>
-<tr><th>wifi</th><td id="n-wifi"></td></tr>
-<tr><th>mac</th><td class="mono" id="n-mac"></td></tr>
-<tr><th>hostname</th><td id="n-host"></td></tr>
 <tr><th>controller name</th><td><input id="n-name" size="20"> <span class="dim">used in syslog</span></td></tr>
-<tr><th>syslog server</th><td><input id="n-syslog" size="20"> port <input id="n-port" size="5"> <span class="dim">empty is off</span></td></tr>
+<tr><th>syslog port</th><td><input id="n-port" size="5"> <span class="dim">the server is "Syslog Server" on <a href="/">ESPHome's page</a></span></td></tr>
 <tr><th>time</th><td id="n-time"></td></tr>
 <tr><th>NTP server</th><td><input id="n-ntp" size="20"></td></tr>
 </table>
@@ -146,18 +134,6 @@ from <input id="sc-from" size="5" placeholder="18:00"> to <input id="sc-to" size
 <div class="note mono" id="x-out" hidden></div>
 </section>
 
-<section id="system" class="p">
-<h2>system</h2>
-<table>
-<tr><th>firmware</th><td id="y-fw"></td></tr>
-<tr><th>memory</th><td id="y-mem"></td></tr>
-<tr><th>uptime</th><td id="y-up"></td></tr>
-<tr><th>restart reason</th><td id="y-reset"></td></tr>
-</table>
-<p class="dim">Firmware updates: ESPHome OTA (encrypted). Not from this page.</p>
-<p><button data-sys="restart">restart</button> <button data-sys="safe_mode">restart in safe mode</button></p>
-<p><button data-sys="factory_reset">factory reset</button> <span class="dim">erases wifi, the admin login, settings, the card list and the log</span></p>
-</section>
 
 <footer>
 theme: <a href="#" data-t="system">system</a> | <a href="#" data-t="light">light</a> | <a href="#" data-t="dark">dark</a>
@@ -197,30 +173,20 @@ function render(){
   $('h-info').textContent=[s.host+'.local',s.ip,'up '+dur(s.uptime),'firmware '+(s.firmware||'?'),'logged in as '+s.user].join(' · ');
   // Status
   $('s-lock').innerHTML=d.unlocked?'<span class="warn">unlocked</span>'+(d.held?' (held)':d.scheduled?' (schedule)':d.remaining?' ('+d.remaining+' s)':''):'<span class="ok">locked</span>';
-  $('s-door-row').hidden=!d.has_sensor;$('s-door').textContent=d.closed?'closed':'open';
   $('s-last').textContent=d.last_open||'-';
-  $('b-unlock').textContent='unlock '+d.unlock_s+' s';$('b-hold').hidden=d.lock_type===3;
-  $('s-readers').innerHTML=s.readers.map(x=>'<tr><th>'+esc(x.port+' '+x.name)+'</th><td>'+esc(x.type)+(x.last_time?', last card '+esc(x.last_time)+' '+(x.last_granted?'<span class="ok">granted</span>':'<span class="bad">denied</span>'):'')+'</td></tr>').join('')||'<tr><td class="dim">none</td></tr>';
-  const c=s.cards;
-  $('s-cards').innerHTML=c.loaded?'v'+c.version+', '+c.count+' cards'+(c.last_push?', pushed '+esc(c.last_push):'')+' &middot; <span class="ok">'+esc(c.status||'ready')+'</span>':'<span class="warn">no card list yet</span>';
   $('s-recent').innerHTML=s.recent.map(e=>'<tr><td>'+esc(e.time)+'</td><td>'+result(e)+'</td><td>'+(e.kind==='granted'||e.kind==='denied'?esc(e.who||('unknown card '+(e.card||'')))+', reader '+esc(readerName(e.reader)):'')+'</td></tr>').join('')||'<tr><td class="dim">nothing yet</td></tr>';
   // Readers
-  $('r-table').innerHTML='<tr><th>port</th><th>name</th><th>type</th><th>LED</th><th>beep</th><th>last card</th><th></th></tr>'+
-    s.readers.map((x,i)=>'<tr><td>'+esc(x.port)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+(x.led_inverted?'active low':'active high')+'</td><td>'+(x.beep_inverted?'active low':'active high')+
-    '</td><td class="mono">'+esc(x.last_key||'-')+'</td><td><button data-test="beep" data-i="'+i+'">test beep</button> <button data-test="led" data-i="'+i+'">test LED</button></td></tr>').join('');
-  Q('[data-test]').forEach(b=>b.onclick=()=>act('test',{index:+b.dataset.i,what:b.dataset.test},'Sent.'));
+  $('r-table').innerHTML='<tr><th>port</th><th>name</th><th>type</th><th>LED</th><th>beep</th></tr>'+
+    s.readers.map(x=>'<tr><td>'+esc(x.port)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+(x.led_inverted?'active low':'active high')+'</td><td>'+(x.beep_inverted?'active low':'active high')+'</td></tr>').join('');
   // Door
   $('d-output').textContent=d.output||'-';
   $('sc-table').innerHTML='<tr><th>days</th><th>from</th><th>to</th><th></th></tr>'+(d.schedule.map((e,i)=>'<tr><td>'+days(e.days)+'</td><td>'+hhmm(e.from)+'</td><td>'+hhmm(e.to)+'</td><td><a href="#door" data-rm="'+i+'">remove</a></td></tr>').join('')||'<tr><td class="dim" colspan="4">none</td></tr>');
   Q('[data-rm]').forEach(a=>a.onclick=e=>{e.preventDefault();saveSchedule(d.schedule.filter((_,i)=>i!==+a.dataset.rm))});
   // Cards
-  $('c-version').textContent=c.loaded?c.version:'-';$('c-count').textContent=c.loaded?c.count:'-';
-  $('c-push').textContent=c.last_push?c.last_push+(c.last_push_from?' from '+c.last_push_from:''):'-';
-  $('c-status').textContent=c.status||'-';
+  const c=s.cards;
+  $('c-push').textContent=c.last_push?c.last_push+(c.last_push_from?' from '+c.last_push_from:''):'none since restart';
   // Network
   const n=s.network;
-  $('n-wifi').textContent=n.ssid?'"'+n.ssid+'", '+n.rssi+' dBm, '+s.ip:'not connected';
-  $('n-mac').textContent=n.mac;$('n-host').textContent=s.host+' (set in firmware)';
   $('n-time').textContent=s.clock?s.time:'not set';
   $('w-note').textContent=n.wifi_changing?'Changing networks...':'If it can\'t connect in a minute it goes back'+(n.ssid?' to "'+n.ssid+'".':'.');
   // Security
@@ -228,18 +194,13 @@ function render(){
   $('x-login').textContent=x.user+(x.changed?', changed '+x.changed:'');
   $('x-token').textContent=x.token_set?(x.token_end?'•'.repeat(8)+x.token_end:'set'):'none';
   $('x-window').innerHTML=x.window_open===undefined?'-':(x.window_open?'<span class="warn">open</span>':'closed')+' <span class="dim">- hotspot and default login work for '+x.window_min+' min after power-up</span>';
-  // System
-  const y=s.system;
-  $('y-fw').textContent=(s.firmware||'?')+', ESPHome '+s.esphome+', built '+y.built;
-  $('y-mem').textContent=Math.round(y.heap/1024)+' KB free, PSRAM '+Math.round(y.psram/1024)+' KB free';
-  $('y-up').textContent=dur(s.uptime);$('y-reset').textContent=y.reset;
   if(!formsFilled){formsFilled=true;
     $('d-type').value=d.lock_type;$('d-unlock').value=d.unlock_s;$('d-sensor').value=d.sensor_mode;$('d-relock').checked=d.relock;
     $('d-held').value=d.held_open_s;$('d-exit').value=d.exit_unlocks?1:0;
     $('d-sensor').disabled=$('d-relock').disabled=!d.has_sensor;$('d-exit').disabled=!d.has_exit;
     if(!d.has_sensor)$('d-sensor-cell').insertAdjacentHTML('beforeend',' <span class="dim">no sensor in firmware</span>');
     if(!d.has_exit)$('d-exit-cell').insertAdjacentHTML('beforeend',' <span class="dim">no button in firmware</span>');
-    $('n-name').value=s.name;$('n-syslog').value=n.syslog_server;$('n-port').value=n.syslog_port;$('n-ntp').value=n.ntp;
+    $('n-name').value=s.name;$('n-port').value=n.syslog_port;$('n-ntp').value=n.ntp;
   }
 }
 async function load(){try{S=await api('status');render()}catch(e){$('h-info').textContent=e.message}}
@@ -257,7 +218,6 @@ async function loadLog(more){
 Q('[data-kind]').forEach(a=>a.onclick=e=>{e.preventDefault();logKind=a.dataset.kind;loadLog(false)});
 $('l-more').onclick=()=>loadLog(true);
 
-Q('[data-act]').forEach(b=>b.onclick=()=>{const a=b.dataset.act;act('door/'+a,{},a==='unlock'?'Unlocked.':a==='hold'?'Held unlocked.':'Locked.')});
 $('d-save').onclick=()=>act('door',{lock_type:+$('d-type').value,unlock_s:+$('d-unlock').value,sensor_mode:+$('d-sensor').value,relock:$('d-relock').checked,held_open_s:+$('d-held').value,exit_unlocks:$('d-exit').value==='1'},'Saved.');
 $('sc-days').innerHTML=DAYS.map((d,i)=>'<label><input type="checkbox" data-day="'+i+'">'+d+'</label>').join(' ');
 const saveSchedule=list=>act('schedule',{entries:list.map(e=>({days:e.days,from:hhmm(e.from),to:hhmm(e.to)}))},'Saved.');
@@ -277,13 +237,11 @@ $('c-look').onclick=async()=>{const card=$('c-card').value.trim(),uid=$('c-uid')
   const j=await act('cards/lookup',card?{card}:{uid},'');if(!j)return;msg('');const o=$('c-out');o.hidden=false;
   o.textContent=j.found?j.key+': '+j.uid+', '+j.name+(j.nickname?' ("'+j.nickname+'")':''):'Not in the card list.'};
 
-$('n-save').onclick=()=>act('network',{name:$('n-name').value,syslog_server:$('n-syslog').value.trim(),syslog_port:+$('n-port').value,ntp:$('n-ntp').value.trim()},'Saved.');
+$('n-save').onclick=()=>act('network',{name:$('n-name').value,syslog_port:+$('n-port').value,ntp:$('n-ntp').value.trim()},'Saved.');
 $('w-go').onclick=()=>{const ssid=$('w-ssid').value;if(!ssid)return;
   if(confirm('Switch to "'+ssid+'"? This page loses its connection; if the new network works, find the device there.'))act('wifi',{ssid,password:$('w-pass').value},'Switching networks.')};
 $('x-new').onclick=async()=>{if(!confirm('Make a new push token? The old one stops working, so your membership server needs the new one.'))return;
   const j=await act('security/token',{},'New token made. Copy it now; it won\'t be shown again.');if(j){$('x-out').hidden=false;$('x-out').textContent=j.token}};
-Q('[data-sys]').forEach(b=>b.onclick=()=>{const a=b.dataset.sys,q={restart:'Restart?',safe_mode:'Restart in safe mode?',factory_reset:'Factory reset? This erases wifi, the admin login, settings, the card list and the log, and makes a new API key.'}[a];
-  if(confirm(q))act('system',{action:a},'Restarting.')});
 
 const show=h=>{h=h&&document.querySelector(h+'.p')?h:'#status';
   Q('section').forEach(x=>x.classList.toggle('show','#'+x.id===h));

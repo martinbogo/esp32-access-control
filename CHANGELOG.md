@@ -8,13 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- Admin panel at `/admin` (`admin_panel`, `packages/admin-panel.yaml`), next to
-  ESPHome's page at `/`: door status and unlock/hold/lock, event log with filters and
-  CSV, readers with test beep/LED and learn-a-card, door settings and schedule, card
-  list status and look-up, controller name, syslog server and port, NTP server, Wi-Fi
-  change (goes back after a minute if it fails), new push token, restart, safe mode
-  and factory reset. Light, dark or system theme. Behind the web login; POSTs must be
-  JSON. The login page moves to `/admin/password` once the password is set.
+- Admin panel at `/admin` (`admin_panel`, `packages/admin-panel.yaml`), for what
+  ESPHome's page at `/` doesn't do: status summary, event log with filters and CSV,
+  reader settings and learn-a-card, door settings and schedule, card look-up and the
+  last push's source, controller name, syslog port, NTP server, Wi-Fi change (goes
+  back after a minute if it fails) and a new push token. Light, dark or system theme.
+  Behind the web login; POSTs must be JSON. The login page moves to `/admin/password`
+  once the password is set.
+- A factory reset now also erases the card list and the event log, whichever button
+  does it.
 - `door_lock` lock platform: drives the door relay(s) as a strike (fail-secure or
   fail-safe), maglock or pulse-only relay, with optional door contact (relock on
   close, held-open alarm, forced-open events), exit button and an unlock schedule;

@@ -108,9 +108,9 @@ set one from https://web.esphome.io over USB (Improv). Then open its web page an
 as `admin` / `admin`; it asks for a new password before anything else, then shows the
 board's API key, which it made itself. Enter that key when adding the board to Home
 Assistant. The hotspot and default login work for 15 minutes after the board
-joins a network or is power-cycled. After that, `/admin` is the admin panel: door
-status and lock settings, the event log, readers, the card list, network and system;
-ESPHome's own page stays at `/`. Set "Push Token" and "Syslog Server" from Home Assistant
+joins a network or is power-cycled. After that, `/admin` is the admin panel, for
+what ESPHome's page at `/` doesn't do: the event log, lock settings and schedule, learn a
+card, card look-up, network settings and a new push token. Set "Push Token" and "Syslog Server" from Home Assistant
 or the web UI. The images hold no credentials. Boards installed with `secrets.yaml`:
 see [docs/configuration.md](docs/configuration.md).
 

@@ -10,10 +10,8 @@
 #include "esphome/core/log.h"
 #include "esphome/core/version.h"
 
-#include <esp_heap_caps.h>
 #include <esp_random.h>
 #include <esp_sntp.h>
-#include <esp_system.h>
 
 #include <cinttypes>
 #include <cstring>
@@ -41,31 +39,6 @@ static std::string time_string(time_t t, const char *fmt) {
   char buf[40];
   strftime(buf, sizeof(buf), fmt, &tm);
   return buf;
-}
-
-static const char *reset_reason() {
-  switch (esp_reset_reason()) {
-    case ESP_RST_POWERON:
-      return "power on";
-    case ESP_RST_EXT:
-      return "reset pin";
-    case ESP_RST_SW:
-      return "restart";
-    case ESP_RST_PANIC:
-      return "crash";
-    case ESP_RST_INT_WDT:
-    case ESP_RST_TASK_WDT:
-    case ESP_RST_WDT:
-      return "watchdog";
-    case ESP_RST_DEEPSLEEP:
-      return "deep sleep";
-    case ESP_RST_BROWNOUT:
-      return "brownout";
-    case ESP_RST_USB:
-      return "USB";
-    default:
-      return "unknown";
-  }
 }
 
 // The value of ?name=... in the request's query string, or "".
@@ -266,7 +239,6 @@ void AdminPanel::get_status_(web_server_idf::AsyncWebServerRequest *request) {
   door["remaining"] = st.remaining_s;
   door["has_sensor"] = this->door_->has_sensor();
   door["has_exit"] = this->door_->has_exit_button();
-  door["closed"] = st.closed;
   door["last_open"] = st.last_open;
   door["output"] = this->output_label_;
   door["lock_type"] = ds.lock_type;
@@ -293,20 +265,11 @@ void AdminPanel::get_status_(web_server_idf::AsyncWebServerRequest *request) {
     o["type"] = r.type;
     o["led_inverted"] = r.led_inverted;
     o["beep_inverted"] = r.beep_inverted;
-    if (r.has_last) {
-      o["last_key"] = r.last_key;
-      o["last_time"] = r.last_time;
-      o["last_granted"] = r.last_granted;
-    }
   }
 
   // Card list
   const auto info = this->db_->get_info();
   JsonObject cards = doc["cards"].to<JsonObject>();
-  cards["loaded"] = info.loaded;
-  cards["version"] = info.version;
-  cards["count"] = info.count;
-  cards["status"] = info.status;
   cards["last_push"] = info.last_push;
   cards["last_push_from"] = info.last_push_from;
 
@@ -321,11 +284,7 @@ void AdminPanel::get_status_(web_server_idf::AsyncWebServerRequest *request) {
   if (wifi::global_wifi_component != nullptr && wifi::global_wifi_component->is_connected()) {
     char ssid[wifi::SSID_BUFFER_SIZE];
     net["ssid"] = wifi::global_wifi_component->wifi_ssid_to(ssid);
-    net["rssi"] = wifi::global_wifi_component->wifi_rssi();
   }
-  char mac[MAC_ADDRESS_PRETTY_BUFFER_SIZE];
-  net["mac"] = get_mac_address_pretty_into_buffer(mac);
-  net["syslog_server"] = this->syslog_->get_server();
   net["syslog_port"] = this->syslog_->get_port();
   net["ntp"] = this->ntp_;
   net["wifi_changing"] = this->wifi_changing_;
@@ -348,16 +307,6 @@ void AdminPanel::get_status_(web_server_idf::AsyncWebServerRequest *request) {
     sec["window_open"] = window == 1;
     sec["window_min"] = this->admin_->setup_window_minutes();
   }
-
-  // System
-  JsonObject sys = doc["system"].to<JsonObject>();
-  char build[Application::BUILD_TIME_STR_SIZE];
-  App.get_build_time_string(build);
-  sys["built"] = build;
-  sys["heap"] = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-  sys["psram"] = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-  sys["reset"] = reset_reason();
-  sys["events"] = this->log_->event_count();
 
   this->send_doc_(request, doc);
 }
@@ -455,25 +404,7 @@ static bool parse_hhmm(const char *s, uint16_t &out) {
 void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std::string &what, JsonObject body) {
   const std::string who = this->who_();
 
-  if (what == "door/unlock") {
-    const uint32_t seconds = body["seconds"] | 0u;
-    if (seconds > 600) {
-      this->send_error_(request, 400, "At most 600 seconds.");
-      return;
-    }
-    this->defer([this, seconds, who]() { this->door_->unlock_timed(seconds, who); });
-    this->send_ok_(request);
-  } else if (what == "door/hold") {
-    if (this->door_->get_settings().lock_type == static_cast<uint8_t>(door_lock::LockType::PULSE)) {
-      this->send_error_(request, 400, "A pulse-only lock can't be held open.");
-      return;
-    }
-    this->defer([this, who]() { this->door_->hold(who); });
-    this->send_ok_(request);
-  } else if (what == "door/lock") {
-    this->defer([this, who]() { this->door_->lock_now(who); });
-    this->send_ok_(request);
-  } else if (what == "door") {
+  if (what == "door") {
     door_lock::DoorSettings s = this->door_->get_settings();
     s.lock_type = body["lock_type"] | s.lock_type;
     s.sensor_mode = body["sensor_mode"] | s.sensor_mode;
@@ -526,17 +457,6 @@ void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std
   } else if (what == "learn") {
     this->log_->start_learn();
     this->send_ok_(request);
-  } else if (what == "test") {
-    const size_t index = body["index"] | 0u;
-    const std::string kind = body["what"] | "beep";
-    this->defer([this, index, kind]() {
-      if (kind == "led") {
-        this->log_->test_led(index);
-      } else {
-        this->log_->test_beep(index);
-      }
-    });
-    this->send_ok_(request);
   } else if (what == "cards/lookup") {
     const std::string card = body["card"] | "";
     const std::string uid = body["uid"] | "";
@@ -557,7 +477,6 @@ void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std
     this->send_doc_(request, doc);
   } else if (what == "network") {
     const std::string name = body["name"] | this->site_->get_name();
-    const std::string server = body["syslog_server"] | this->syslog_->get_server();
     const uint32_t port = body["syslog_port"] | static_cast<uint32_t>(this->syslog_->get_port());
     const std::string ntp = body["ntp"] | std::string(this->ntp_);
     if (name.empty() || name.size() > 32) {
@@ -568,18 +487,13 @@ void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std
       this->send_error_(request, 400, "Port: 1 to 65535.");
       return;
     }
-    if (server.size() > 253 || ntp.size() > NTP_MAX) {
+    if (ntp.size() > NTP_MAX) {
       this->send_error_(request, 400, "Server name too long.");
       return;
     }
-    this->defer([this, name, server, port, ntp, who]() {
+    this->defer([this, name, port, ntp, who]() {
       bool ok = this->site_->set_runtime_name(name);
       ok = this->syslog_->set_runtime_port(static_cast<uint16_t>(port)) && ok;
-      if (this->syslog_text_ != nullptr && server != this->syslog_->get_server()) {
-        auto call = this->syslog_text_->make_call();
-        call.set_value(server);
-        call.perform();
-      }
       if (ntp != this->ntp_) {
         StoredNtp stored{};
         strncpy(stored.server, ntp.c_str(), NTP_MAX);
@@ -629,27 +543,6 @@ void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std
       call.perform();
       this->log_->log(access_log::EventKind::SYSTEM, "new push token", who);
     });
-  } else if (what == "system") {
-    const std::string action = body["action"] | "";
-    if (action == "restart") {
-      this->log_->log(access_log::EventKind::SYSTEM, "restart from web", who);
-      this->send_ok_(request);
-      this->set_timeout("restart", 1000, []() { App.safe_reboot(); });
-    } else if (action == "safe_mode" && this->safe_mode_button_ != nullptr) {
-      this->log_->log(access_log::EventKind::SYSTEM, "safe mode from web", who);
-      this->send_ok_(request);
-      this->set_timeout("restart", 1000, [this]() { this->safe_mode_button_->press(); });
-    } else if (action == "factory_reset" && this->factory_reset_button_ != nullptr) {
-      this->send_ok_(request);
-      this->set_timeout("restart", 1000, [this]() {
-        ESP_LOGW(TAG, "Factory reset from the admin panel");
-        this->db_->erase();
-        this->log_->erase();
-        this->factory_reset_button_->press();
-      });
-    } else {
-      this->send_error_(request, 400, "Unknown action.");
-    }
   } else {
     this->send_error_(request, 404, "Not found.");
   }

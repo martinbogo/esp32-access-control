@@ -1,14 +1,16 @@
 """Admin panel at /admin, next to ESPHome's own page at /.
 
 A page and a JSON API under /admin/api/, behind the web server's digest
-login: status, event log (and CSV), readers and learn mode, door settings
-and schedule, card list look-up, network, security and system. web_admin
-keeps /admin until the default password has been changed.
+login, for what ESPHome's page doesn't do: the event log (and CSV), learn
+mode, door settings and schedule, card look-up, controller name, syslog
+port, NTP server, Wi-Fi change and a new push token. Entities (lock,
+buttons, sensors) stay on ESPHome's page. web_admin keeps /admin until the
+default password has been changed.
 """
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
-from esphome.components import button, text
+from esphome.components import text
 from esphome.const import CONF_ID
 
 CODEOWNERS = ["@romkey"]
@@ -38,9 +40,6 @@ CONF_ACCESS_DB_ID = "access_db_id"
 CONF_ACCESS_SITE_ID = "access_site_id"
 CONF_ACCESS_SYSLOG_ID = "access_syslog_id"
 CONF_PUSH_TOKEN_TEXT_ID = "push_token_text_id"
-CONF_SYSLOG_SERVER_TEXT_ID = "syslog_server_text_id"
-CONF_SAFE_MODE_BUTTON_ID = "safe_mode_button_id"
-CONF_FACTORY_RESET_BUTTON_ID = "factory_reset_button_id"
 CONF_DOOR_OUTPUT_LABEL = "door_output_label"
 CONF_NTP_SERVER = "ntp_server"
 
@@ -59,9 +58,6 @@ CONFIG_SCHEMA = cv.All(
                 _cls("access_syslog", "AccessSyslog")
             ),
             cv.Optional(CONF_PUSH_TOKEN_TEXT_ID): cv.use_id(text.Text),
-            cv.Optional(CONF_SYSLOG_SERVER_TEXT_ID): cv.use_id(text.Text),
-            cv.Optional(CONF_SAFE_MODE_BUTTON_ID): cv.use_id(button.Button),
-            cv.Optional(CONF_FACTORY_RESET_BUTTON_ID): cv.use_id(button.Button),
             # Shown on the door page, e.g. "relay 1 (GPIO38)".
             cv.Optional(CONF_DOOR_OUTPUT_LABEL, default=""): cv.string,
             # Used until one is set from the panel.
@@ -87,24 +83,6 @@ async def to_code(config):
         cg.add(
             var.set_push_token_text(
                 await cg.get_variable(config[CONF_PUSH_TOKEN_TEXT_ID])
-            )
-        )
-    if CONF_SYSLOG_SERVER_TEXT_ID in config:
-        cg.add(
-            var.set_syslog_server_text(
-                await cg.get_variable(config[CONF_SYSLOG_SERVER_TEXT_ID])
-            )
-        )
-    if CONF_SAFE_MODE_BUTTON_ID in config:
-        cg.add(
-            var.set_safe_mode_button(
-                await cg.get_variable(config[CONF_SAFE_MODE_BUTTON_ID])
-            )
-        )
-    if CONF_FACTORY_RESET_BUTTON_ID in config:
-        cg.add(
-            var.set_factory_reset_button(
-                await cg.get_variable(config[CONF_FACTORY_RESET_BUTTON_ID])
             )
         )
     cg.add(var.set_door_output_label(config[CONF_DOOR_OUTPUT_LABEL]))

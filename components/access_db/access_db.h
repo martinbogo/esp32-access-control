@@ -94,6 +94,7 @@ class AccessDb : public web_server_idf::AsyncWebHandler, public Component {
   void abort_upload_(const char *detail);
   void on_body_(httpd_req_t *req, uint8_t *data, size_t len, size_t index, size_t total);
   bool mount_filesystem_();
+  void check_factory_reset_();
   void publish_status_(const std::string &status, const std::string &error = "");
   void publish_healthy_(bool healthy);
   void publish_sync_time_();
