@@ -60,9 +60,9 @@ void WebAdmin::setup() {
   this->publish_state_();
   this->set_interval("reminder", REMINDER_INTERVAL_MS, [this]() {
     if (this->default_expired_()) {
-      ESP_LOGW(TAG, "The web login is still the default; restart the device, then set a password at %s", PAGE_PATH);
+      ESP_LOGW(TAG, "Default web password still in use. Power-cycle, then change it at %s", PAGE_PATH);
     } else if (this->using_default_) {
-      ESP_LOGW(TAG, "The web login is still the default; set a new password at %s", PAGE_PATH);
+      ESP_LOGW(TAG, "Default web password still in use. Change it at %s", PAGE_PATH);
     }
   });
 }
@@ -157,11 +157,18 @@ void WebAdmin::handleRequest(web_server_idf::AsyncWebServerRequest *request) {
     this->body_too_big_ = false;
     if (request->method() == HTTP_GET) {
       std::string page = PAGE_HEAD_EXPIRED;
+      unsigned minutes = 15;
+#ifdef USE_SETUP_WINDOW
+      if (this->setup_window_ != nullptr) {
+        minutes = this->setup_window_->timeout_ms() / 60000;
+      }
+#endif
+      page.replace(page.find("%MIN%"), strlen("%MIN%"), std::to_string(minutes));
       auto *response = request->beginResponse(403, "text/html", page);
       response->addHeader("Cache-Control", "no-store");
       request->send(response);
     } else {
-      this->send_json_(request, 403, "Restart the device, then set a new admin password.");
+      this->send_json_(request, 403, "Power-cycle the device, then set a password.");
     }
     return;
   }
@@ -175,7 +182,7 @@ void WebAdmin::handleRequest(web_server_idf::AsyncWebServerRequest *request) {
     this->send_page_(request);
     return;
   }
-  request->send(403, "text/plain", "Set a new admin password at /admin first.");
+  request->send(403, "text/plain", "Set a password at /admin first.");
 }
 
 void WebAdmin::send_json_(web_server_idf::AsyncWebServerRequest *request, int code, const char *error) {
@@ -187,12 +194,12 @@ void WebAdmin::send_json_(web_server_idf::AsyncWebServerRequest *request, int co
 
 void WebAdmin::handle_change_(web_server_idf::AsyncWebServerRequest *request) {
   if (this->body_too_big_ || this->body_.empty()) {
-    this->send_json_(request, 400, "Send the new login as JSON.");
+    this->send_json_(request, 400, "Bad request.");
     return;
   }
   JsonDocument doc;
   if (deserializeJson(doc, this->body_)) {
-    this->send_json_(request, 400, "Send the new login as JSON.");
+    this->send_json_(request, 400, "Bad request.");
     return;
   }
   const char *current = doc["current"].as<const char *>();
@@ -202,7 +209,7 @@ void WebAdmin::handle_change_(web_server_idf::AsyncWebServerRequest *request) {
   // The request has already passed digest auth. Outside first-time setup the
   // current password is asked for again, as a change-password form should.
   if (!this->using_default_ && (current == nullptr || !equal_constant_time(current, this->password_))) {
-    this->send_json_(request, 403, "Current password is wrong.");
+    this->send_json_(request, 403, "Wrong current password.");
     return;
   }
   const std::string new_username = (username != nullptr && username[0] != '\0') ? username : this->username_;
@@ -231,7 +238,7 @@ void WebAdmin::handle_change_(web_server_idf::AsyncWebServerRequest *request) {
   this->defer([this, stored]() {
     StoredCredentials copy = stored;
     if (!this->pref_.save(&copy) || !global_preferences->sync()) {
-      ESP_LOGE(TAG, "Couldn't save the web login; it lasts until the next restart");
+      ESP_LOGE(TAG, "Couldn't save the login. It'll reset on restart.");
     }
     this->publish_state_();
   });
@@ -241,12 +248,12 @@ void WebAdmin::handle_change_(web_server_idf::AsyncWebServerRequest *request) {
 // hotspot with no internet.
 static const char PAGE_HEAD[] =
     "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'>"
-    "<title>Admin login</title><style>"
+    "<title>Admin</title><style>"
     "body{font:16px system-ui,sans-serif;max-width:22em;margin:2em auto;padding:0 1em;color:#222}"
     "label{display:block;margin:.8em 0 .2em}input{width:100%;box-sizing:border-box;padding:.5em;font:inherit}"
     "button{margin-top:1.2em;padding:.6em 1.2em;font:inherit}.note{background:#fff3cd;padding:.6em;"
     "border-radius:4px}#msg{margin-top:1em;min-height:1.2em}"
-    "</style></head><body><h2>Admin login</h2>";
+    "</style></head><body><h2>Admin</h2>";
 
 static const char PAGE_FORM[] =
     "<form id=f><label>Username</label><input name=username autocomplete=username required maxlength=32>"
@@ -260,15 +267,14 @@ static const char PAGE_FORM[] =
     "'Passwords don\\'t match.';return}const b={username:f.username.value,password:f.password.value};"
     "if(f.current)b.current=f.current.value;const r=await fetch('/admin/password',{method:'POST',"
     "headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json();"
-    "if(j.ok){m.textContent='Saved. Sign in with the new password.';setTimeout(()=>location.href='/',1500)}"
+    "if(j.ok){m.textContent='Saved. Log in again.';setTimeout(()=>location.href='/',1500)}"
     "else m.textContent=j.error}</script></body></html>";
 
 const char PAGE_HEAD_EXPIRED[] =
     "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width'>"
-    "<title>Admin login</title><style>body{font:16px system-ui,sans-serif;max-width:22em;margin:2em auto;"
-    "padding:0 1em;color:#222}</style></head><body><h2>Admin login</h2><p>This device still uses the default "
-    "login, which is accepted only for a short time after it starts. Restart it (or power it off and on), "
-    "then set a new password here.</p></body></html>";
+    "<title>Admin</title><style>body{font:16px system-ui,sans-serif;max-width:22em;margin:2em auto;"
+    "padding:0 1em;color:#222}</style></head><body><h2>Admin</h2><p>The default password only works for "
+    "%MIN% minutes after power-up. Unplug the device, plug it back in, then set a password.</p></body></html>";
 
 static const char CURRENT_FIELD[] =
     "<label>Current password</label><input name=current type=password autocomplete=current-password required>";
@@ -276,7 +282,7 @@ static const char CURRENT_FIELD[] =
 void WebAdmin::send_page_(web_server_idf::AsyncWebServerRequest *request) {
   std::string page = PAGE_HEAD;
   if (this->using_default_) {
-    page += "<p class=note>This device still uses the default login. Choose a new password to continue.</p>";
+    page += "<p class=note>You're using the default password. Set a new one.</p>";
   }
 #ifdef USE_DEVICE_KEY
   // Only after the default login has been replaced: the key opens the API
@@ -286,9 +292,9 @@ void WebAdmin::send_page_(web_server_idf::AsyncWebServerRequest *request) {
     if (!key.empty()) {
       page += "<h3>API key</h3><p><code style='word-break:break-all'>";
       page += key;
-      page += "</code></p><p>Enter it in Home Assistant when adding this device. OTA updates need it too: "
-              "<code>esphome upload --prompt-ota-key</code>. A factory reset makes a new one.</p>"
-              "<h3>Change login</h3>";
+      page += "</code></p><p>Use this key when you add the device to Home Assistant, and for OTA updates "
+              "(<code>esphome upload --prompt-ota-key</code>). It changes if you factory reset.</p>"
+              "<h3>Login</h3>";
     }
   }
 #endif

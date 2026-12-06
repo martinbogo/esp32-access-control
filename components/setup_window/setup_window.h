@@ -32,6 +32,7 @@ class SetupWindow : public Component {
   float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }
 
   bool is_open() const { return !this->closed_; }
+  uint32_t timeout_ms() const { return this->timeout_ms_; }
 
  protected:
   void close_(bool log);

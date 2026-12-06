@@ -1,6 +1,7 @@
 esphome:
   name: led-switch
-  comment: Bring-up config for the ESP32-S3 access-control board
+  friendly_name: Bench Test
+  comment: Bench test board
 
 external_components:
   - source:

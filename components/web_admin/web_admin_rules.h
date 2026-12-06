@@ -30,11 +30,11 @@ inline std::string ascii_lower(const std::string &s) {
 // Returns nullptr when the username is acceptable, else the reason.
 inline const char *check_username(const std::string &username) {
   if (username.empty() || username.size() > USERNAME_MAX) {
-    return "Username must be 1 to 32 characters.";
+    return "Username: 1 to 32 characters.";
   }
   for (char c : username) {
     if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '_' && c != '-') {
-      return "Username may use letters, digits, '.', '_' and '-'.";
+      return "Username: letters, numbers, . _ and - only.";
     }
   }
   return nullptr;
@@ -45,19 +45,20 @@ inline const char *check_username(const std::string &username) {
 inline const char *check_password(const std::string &password, const std::string &username,
                                   const std::string &default_password) {
   if (password.size() < PASSWORD_MIN) {
-    return "Password must be at least 8 characters.";
+    return "Password is too short (8 minimum).";
   }
   if (password.size() > PASSWORD_MAX) {
-    return "Password must be at most 64 characters.";
+    return "Password is too long (64 maximum).";
   }
   for (char c : password) {
     if (c < 0x20 || c > 0x7e) {
-      return "Password may use printable ASCII characters only.";
+      return "Password has characters that aren't allowed.";
     }
   }
   const std::string lower = ascii_lower(password);
   if (lower == ascii_lower(username) || lower == ascii_lower(default_password)) {
-    return "Password can't be the username or the default password.";
+    return ascii_lower(default_password) == "admin" ? "Pick a password that isn't the username or \"admin\"."
+                                                    : "Pick a password that isn't the username or the default.";
   }
   static const char *const COMMON[] = {
       "password",      "password1", "password123", "12345678", "123456789", "1234567890", "87654321", "11111111",
@@ -66,7 +67,7 @@ inline const char *check_password(const std::string &password, const std::string
   };
   for (const char *common : COMMON) {
     if (lower == common) {
-      return "That password is too common.";
+      return "Too easy to guess. Pick another.";
     }
   }
   bool all_same = true;
@@ -77,7 +78,7 @@ inline const char *check_password(const std::string &password, const std::string
     }
   }
   if (all_same) {
-    return "That password is too common.";
+    return "Too easy to guess. Pick another.";
   }
   return nullptr;
 }

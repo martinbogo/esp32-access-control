@@ -35,7 +35,7 @@ void DeviceKey::ensure_key_() {
     esp_fill_random(psk.data(), psk.size());
   } while (noise::NoiseContext::is_all_zeros(psk));  // all zeros means "no key"
   if (api->save_noise_psk(psk, true)) {
-    ESP_LOGI(TAG, "Made a new API key; the admin can see it at /admin");
+    ESP_LOGI(TAG, "New API key generated. See /admin.");
   } else {
     ESP_LOGE(TAG, "Couldn't save the new API key");
   }

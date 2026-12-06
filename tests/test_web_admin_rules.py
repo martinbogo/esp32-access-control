@@ -58,13 +58,13 @@ def test_good_passwords(check, password):
 @pytest.mark.parametrize(
     "password,reason",
     [
-        ("short7!", "at least 8"),
-        ("x" * 64 + "y", "at most 64"),
-        ("tab\there!", "printable"),
-        ("Password", "too common"),
-        ("12345678", "too common"),
-        ("CHANGEME", "too common"),
-        ("aaaaaaaaaa", "too common"),
+        ("short7!", "too short"),
+        ("x" * 64 + "y", "too long"),
+        ("tab\there!", "aren't allowed"),
+        ("Password", "easy to guess"),
+        ("12345678", "easy to guess"),
+        ("CHANGEME", "easy to guess"),
+        ("aaaaaaaaaa", "easy to guess"),
     ],
 )
 def test_bad_passwords(check, password, reason):
@@ -73,4 +73,5 @@ def test_bad_passwords(check, password, reason):
 
 def test_not_username_or_default(check):
     assert "username" in check("pass", "frontdoor", "FrontDoor", "admin")
+    assert '"admin"' in check("pass", "frontdoor", "FrontDoor", "admin")
     assert "default" in check("pass", "setup-pass", "admin", "Setup-Pass")

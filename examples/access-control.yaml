@@ -22,7 +22,7 @@ substitutions:
 esphome:
   name: access-control
   friendly_name: Access Control
-  comment: Wiegand door controller, ESP32-S3 access-control board
+  comment: Door controller, Wiegand reader
 
 # The C++ components live in components/ at the repo root. Other projects use
 #   source: github://romkey/esp32-access-control@vX.Y.Z
