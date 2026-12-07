@@ -1,21 +1,91 @@
 # Configuration
 
-Every example needs `secrets.yaml` next to it (copy `examples/secrets.yaml.example`).
-Shared settings are in `examples/common/base.yaml`: `esphome: project:`, esphome-lib
-diagnostics and restart, encrypted `api:` and `ota:` (one key), fallback hotspot with
-captive portal, safe mode and factory reset buttons, and `web_server` v3 with digest
-auth and OTA upload off. Secrets: `wifi_ssid`, `wifi_password`, `api_encryption_key`,
-`fallback_ap_password`, `web_server_username`, `web_server_password`.
+The examples need no secrets: Wi-Fi, the API key, the web password, the push token and
+the syslog server are all set on the device and kept in flash. Shared settings are in
+`examples/common/base.yaml`: `esphome: project:`, esphome-lib diagnostics and restart,
+encrypted `api:` and `ota:` (one key, made on the device by `device_key`), an open setup hotspot with
+captive portal, Improv Wi-Fi setup over USB, a setup window, safe mode and factory reset
+buttons, and `web_server` v3 with digest auth (login managed by `web_admin`) and OTA
+upload off.
+
+### First-time setup and the web login
+
+Within the setup window (`base_setup_window`, 15min after power-up):
+
+- Wi-Fi: join the open hotspot `base_setup_ap_ssid` ("Access Control Setup"), which a
+  board with no network starts at once, and pick a network in its captive portal. Or
+  send Wi-Fi details over USB with Improv, e.g. from https://web.esphome.io in Chrome or
+  Edge.
+- Web login: `admin` / `admin`. Until it is changed every page of the web UI is
+  replaced by a set-password page (also at `/admin`, where the login can be changed
+  later), and the web firmware upload is refused. Passwords are 8 to 64 printable
+  characters and can't be the username, the default or a common password (NIST SP
+  800-63B).
+- API key: the board makes a random one on first boot (`device_key`) and `/admin` shows
+  it once the password is changed. Enter it in Home Assistant's "encryption key" field
+  when adding the device. OTA uploads require it: `esphome upload --prompt-ota-key`.
+- Settings entities (config category, in Home Assistant or the web UI): "Push Token"
+  (shown masked) and "Syslog Server". Until a token is set, pushes are refused; with no
+  server, syslog is off.
+
+The window (`components/setup_window`) never closes before the device has joined a
+network during this boot, so a board that was never set up, or whose network is gone,
+can't lock itself out; once it joins, the window runs at least another
+`base_setup_window`. After it closes, the hotspot no longer starts when
+Wi-Fi drops, so nobody can knock the device off Wi-Fi and point it at another network,
+and the default login stops working. Only a power-up or the reset button (or USB) opens
+it again: a restart the device does itself, such as ESPHome's reboot after 15 minutes
+without Wi-Fi or the API, keeps it closed, so jamming Wi-Fi can't reopen it. A device
+with no saved network always opens. Improv over USB works at any time. A factory reset (button) clears Wi-Fi and
+the web login and erases the card list, and the board makes a new API key, which Home
+Assistant then needs.
+
+Risk: the setup hotspot is open, so for those minutes anyone in range can set a new
+board's Wi-Fi or first password, and with it read the API key. Do first-time setup where
+that is acceptable.
+
+### Boards installed with secrets
+
+Boards built before run-time setup got Wi-Fi and the API key from `secrets.yaml`. To
+keep them reachable after the update, include `examples/common/preset-credentials.yaml`
+(secrets `wifi_ssid`, `wifi_password`, `api_encryption_key`), and for
+`access-control.yaml` also `preset-site-credentials.yaml` (`push_auth_token`,
+`syslog_server`); see `examples/secrets.yaml.example`. Run-time values replace them.
+`simple.yaml` uses the first for the bench board. With a key in YAML, `device_key` makes
+none and shows that key. Without the preset, an installed board makes a new key, and Home
+Assistant needs it entered again. The `fallback_ap_password` secret is no longer used.
+
+### `device_key` component
+
+No options. With `api: encryption:` and no `key:`, ESPHome takes a key from the first
+client that sets one; `device_key` makes one on the board first (hardware RNG), and makes
+a new one if a client clears it. It also makes the `esphome` OTA platform refuse
+unencrypted uploads by setting `USE_OTA_ENCRYPTION_REQUIRED`, which ESPHome's own
+`ota: encryption:` rejects for a key set at run time; that part relies on ESPHome
+internals. The key is never logged. Pass its id to `web_admin: device_key_id:`.
+
+### `setup_window` component
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `timeout` | 15min | how long the window stays open after power-up, or after first joining a network |
+
+Needs `wifi`. Pass its id to `web_admin: setup_window_id:`.
+
+### `web_admin` component
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `default_username`, `default_password` | admin, admin | the login until it is changed |
+| `setup_window_id` | | accept the default login only while this window is open |
+| `device_key_id` | | show this board's API key at `/admin` after the password is changed |
+| `default_password_sensor` | | binary sensor (problem), on while the default is in use |
+
+Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at boot.
 
 ## `examples/access-control.yaml`
 
-The door controller for the ESP32-S3 board. The push token and syslog server are set on
-the device with the "Push Token" (shown masked) and "Syslog Server" settings entities, in
-Home Assistant or the web UI, and kept in flash. Until a token is set, pushes are refused;
-with no server, syslog is off. Boards installed with `push_auth_token` and
-`syslog_server` in `secrets.yaml` keep them by including
-`examples/common/preset-site-credentials.yaml`; the entities, when set, replace them.
-Reader 1 uses D0 = GPIO18, D1 = GPIO17, LED = GPIO16, beep = GPIO15
+The door controller for the ESP32-S3 board. Reader 1 uses D0 = GPIO18, D1 = GPIO17, LED = GPIO16, beep = GPIO15
 (both active low). The door relay pins are required substitutions; the example uses GPIO38 and GPIO39 (J1 exposes IO38 to IO42) as example values, and `door-relays.yaml` is an example package for a relay or strike on the aux header or a satellite board. Set them for your own hardware. GPIO19/20 are the S3's USB pins and must not be used.
 
 Using the packages from your own config: add `external_components` pointing at this repo
@@ -100,9 +170,10 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 ## C++ components (`components/`)
 
 `access_db` (sensor, text_sensor, binary_sensor), `access_site` (text_sensor),
-`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
-`clock_data` (clock-and-data reader). Tested on the host: the ABA Track 2 decoder
-(`tests/test_aba_track2.py`) and the access database index (`tests/test_access_db_index.py`).
+`web_admin` (run-time web login; its rules are tested by `tests/test_web_admin_rules.py`),
+`clock_data` (clock-and-data reader; its ABA Track 2 decoder is tested by
+`tests/test_aba_track2.py`; the access database index by `tests/test_access_db_index.py`),
+`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

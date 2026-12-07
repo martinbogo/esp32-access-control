@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- First-time setup with no secrets: Wi-Fi from the open "Access Control Setup"
+  hotspot's captive portal or over USB with Improv (`improv_serial`), kept in flash.
+- `web_admin` component: the web login is admin/admin until changed, and every page
+  asks for a new password until then. Change it later at `/admin`. Passwords follow
+  NIST SP 800-63B (8 to 64 characters, not common, not the username or default).
+  Host tests in `tests/test_web_admin_rules.py`.
+- `setup_window` component: the setup hotspot and the default login work for 15
+  minutes (`base_setup_window`) after power-up or after first joining a network.
+  It never closes before the board has joined a network that boot, and a reboot
+  the board does itself doesn't reopen it. Once closed, the hotspot no longer
+  starts when Wi-Fi drops.
+- `device_key` component: the board makes its own API key on first boot, and
+  `/admin` shows it after the password is changed. OTA uploads require encryption
+  with it (`esphome upload --prompt-ota-key`).
+- `examples/common/preset-credentials.yaml`: Wi-Fi and the API key from
+  `secrets.yaml`, for boards installed before run-time setup.
+
 - "Push Token" and "Syslog Server" text entities set the push token and syslog
   server at run time, kept in flash. No token refuses pushes; no server turns
   syslog off.
@@ -91,6 +108,14 @@ All notable changes to this project are documented here. The format follows
   replaces it in one step.
 
 ### Changed
+
+- The examples need no secrets. `wifi_ssid`, `wifi_password` and
+  `api_encryption_key` are only read by the preset packages;
+  `fallback_ap_password`, `web_server_username` and `web_server_password` are no
+  longer used. Installed boards must include the presets (docs/configuration.md)
+  or they come up on the setup hotspot with a new API key.
+- The web firmware upload is refused while the default login is in use.
+- A factory reset also erases the card list.
 
 - `push_auth: token:` and `access_syslog: server:` are now optional, and the
   `push_auth_token` and `syslog_server` secrets are no longer needed.
