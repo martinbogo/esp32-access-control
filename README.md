@@ -20,11 +20,12 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 | `hw/reader/<version>/` | KiCad project for the board, one directory per revision |
 | `BOFFF.md` | Bill of Form, Fit and Function: board outline, mounting holes and connector positions, for designing enclosures |
 | `examples/access-control.yaml` | The door controller: Wiegand reader, access database, door relay, syslog |
+| `examples/two-readers.yaml` | The door controller with a Wiegand reader on J5 and a clock-and-data reader on J6 |
 | `examples/simple.yaml` | ESPHome config for bring-up: LED switch, reader LED and beeper, Wiegand tag reading |
 | `examples/common/base.yaml` | Settings every example shares: encrypted API and OTA, recovery, web server |
 | `packages/` | Board-agnostic ESPHome packages for the door controller; pins come from the including config |
-| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth` |
-| `tests/` | pytest tests; compile and check the access database index on the host |
+| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data` |
+| `tests/` | pytest tests; compile and check the clock-and-data decoder and the access database index on the host |
 | `case/` | OpenSCAD design for a wall or desk kiosk in portrait and landscape layouts; see [case/README.md](case/README.md) |
 | `datasheets/` | Manufacturer datasheets, each with a license note |
 | `docs/` | [Overview](docs/overview.md) and [configuration reference](docs/configuration.md) |
@@ -33,7 +34,7 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 
 Hardware:
 
-- dual level-shifted 5V Wiegand interfaces with wiring for data (D0, D1), LED and beep along with power
+- dual level-shifted 5V reader interfaces with wiring for data (D0, D1), LED and beep along with power; each takes a Wiegand or a clock-and-data (ABA Track 2) reader
 - ESP32-S3-N16R8: ESP32-S3 with 16MB of flash and 8MB of octal PSRAM (GPIO35-37 are used by the PSRAM and unavailable)
 - USB C port
 - power and data LEDs
@@ -54,8 +55,9 @@ Connectors, from [BOFFF.md](BOFFF.md):
 I2C: SDA and SCL on J3, with 4.7k pull-ups to 3.3V. The board carries no I2C devices of its own.
 
 `examples/simple.yaml` and `examples/access-control.yaml` wire one reader on D0 = GPIO18, D1 = GPIO17, reader LED = GPIO16
-(active low) and beeper = GPIO15 (active low). Check these against the schematic before
-relying on them. The board has no relay output; `packages/door-relays.yaml` is an example for a relay or strike driven from
+(active low) and beeper = GPIO15 (active low). `examples/two-readers.yaml` adds reader 2 on
+D0 = GPIO7, D1 = GPIO6, LED = GPIO5, beep = GPIO4, from the PCB nets. Check these against
+the schematic before relying on them. A clock-and-data reader puts DATA on D0 and CLOCK on D1. The board has no relay output; `packages/door-relays.yaml` is an example for a relay or strike driven from
 the J1 aux header or a satellite board. `examples/access-control.yaml` uses GPIO38 and GPIO39 (J1) as example
 values; set `door_relay_1_pin` and `door_relay_2_pin` for your own hardware.
 

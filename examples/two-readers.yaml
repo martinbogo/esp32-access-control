@@ -1,0 +1,58 @@
+# Door controller with both reader ports in use: a Wiegand reader on J5 and a
+# clock-and-data reader (e.g. an HID reader set to clock-and-data) on J6.
+# Board: hw/reader/0.1.1 (ESP32-S3-WROOM-1 N16R8: 16MB flash, 8MB octal PSRAM).
+substitutions:
+  access_site_controller_name: "Front door"
+  # Reader 1 (J5), Wiegand; as in examples/access-control.yaml.
+  wiegand_d0_pin: GPIO18
+  wiegand_d1_pin: GPIO17
+  wiegand_led_pin: GPIO16
+  wiegand_beep_pin: GPIO15
+  wiegand_led_inverted: "true"
+  wiegand_beep_inverted: "true"
+  # Example values; see examples/access-control.yaml.
+  door_relay_1_pin: GPIO38
+  door_relay_2_pin: GPIO39
+
+esphome:
+  name: access-control-two-readers
+  friendly_name: Access Control
+  comment: Door controller, Wiegand and clock-and-data readers
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+
+packages:
+  base: !include common/base.yaml
+  access-door: !include ../packages/access-door.yaml
+  # Reader 2 (J6). The PCB routes the J6 signals EW2-1 to EW2-4 through the
+  # TXS0108E to GPIO7, GPIO6, GPIO5 and GPIO4 (ESP32-S3-WROOM-1 pads 7 to 4 in
+  # hw/reader/0.1.0); reader 1's EW1-1 to EW1-4 are D0, D1, LED and beep, and
+  # reader 2 is assumed to follow the same order. Check against the schematic.
+  reader-2: !include
+    file: ../packages/clock-data-reader.yaml
+    vars:
+      clock_data_id: reader2
+      clock_data_data_pin: GPIO7
+      clock_data_clock_pin: GPIO6
+      clock_data_led_pin: GPIO5
+      clock_data_beep_pin: GPIO4
+      clock_data_led_inverted: "true"
+      clock_data_beep_inverted: "true"
+      clock_data_led_name: "Reader 2 LED"
+      clock_data_beeper_name: "Reader 2 Beeper"
+      clock_data_last_tag_name: "Reader 2 Last Tag"
+      clock_data_last_raw_name: "Reader 2 Last Raw"
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+# 8MB octal PSRAM (uses GPIO35-37 internally, so avoid those pins)
+psram:
+  mode: octal
+  speed: 80MHz

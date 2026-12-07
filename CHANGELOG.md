@@ -8,6 +8,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Clock-and-data readers: the `clock_data` component reads ABA Track 2 frames
+  (e.g. an HID reader set to clock-and-data) on the Wiegand terminals, DATA on
+  D0 and CLOCK on D1, and `packages/clock-data-reader.yaml` wires one up.
+  pytest tests in `tests/` check the decoder against MagTek's worked example.
+- `packages/access-grant.yaml`: the lookup, unlock and syslog step every reader
+  shares, as the `access_grant_check` script, plus a `Last Reader` sensor.
+- `packages/reader-feedback.yaml`: a reader's LED and beeper, with the granted
+  pattern and a new denied pattern (two short beeps).
+- Wiegand frames of lengths ESPHome's driver doesn't report as tags (24 to 64
+  bits by default, e.g. HID Corporate 1000 at 35 or 48 bits and 32-bit card
+  serial numbers, common on iCLASS readers) now reach the grant check as the
+  whole frame in decimal, parity bits included.
+- Reader packages prefix every id with `wiegand_id` / `clock_data_id`, so both
+  reader ports can be used; `examples/two-readers.yaml` shows reader 2 (J6,
+  GPIO7/6/5/4 from the PCB nets) as a clock-and-data reader.
+
 - Kiosk case in `case/`: OpenSCAD, 3D-printable, for the board with a 3.5" or
   4.0" SPI TFT and an HID ProxPoint Plus reader, in portrait and landscape
   layouts, with an optional desk stand. The Case workflow renders the STLs.
@@ -38,6 +54,10 @@ All notable changes to this project are documented here. The format follows
   A tag or key that doesn't start with a digit no longer matches key 0, and
   repeated keys in an upload are dropped with a warning. The index code is in
   `access_db_index.h`, tested on the host by `tests/test_access_db_index.py`.
+- The facility code and card number were computed from the tag as if every
+  frame were 26-bit. They are now decoded from the raw frame for 26-bit H10301
+  (with its parity checked) and read unknown for 34- and 37-bit frames, whose
+  layouts vary.
 - The reader LED and beeper no longer stay on after a granted tag; the new
   `wiegand_acknowledge` script switches them off again.
 - Access database uploads and unlock requests failed on current ESPHome
@@ -65,6 +85,12 @@ All notable changes to this project are documented here. The format follows
   replaces it in one step.
 
 ### Changed
+
+- Denied tags now get feedback: two short beeps.
+- Internal ids in `wiegand-reader.yaml` now start with `wiegand_id` (default
+  `wiegand`): `rfid_facility_code` and `rfid_card_number` are now
+  `wiegand_facility_code` and `wiegand_card_number`, and the LED outputs are
+  `wiegand_led_out` / `wiegand_beep_out` as before. Entity names are unchanged.
 
 - `examples/simple.yaml` now includes `examples/common/base.yaml`: encrypted
   API and OTA, fallback hotspot, safe mode and factory reset buttons, and a
