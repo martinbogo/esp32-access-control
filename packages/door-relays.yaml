@@ -12,11 +12,17 @@
 # and GPIO39 as example values; J1 exposes IO38 to IO42; GPIO19 and GPIO20 are
 # the S3's USB pins). access-log.yaml (`access_log_cfg`) for door events.
 # Provides: lock `door_lock_cfg`, which access-grant.yaml unlocks on a granted
-# tag. Door sensor and exit button: door-inputs.yaml.
+# tag, and select entities "Door Relay 1 Pin" / "Door Relay 2 Pin" that move a
+# relay to another of `door_relay_allowed_pins` without a rebuild (relay 2's
+# only with a count of 2). Door sensor and exit button: door-inputs.yaml.
 #
 # Substitutions (default):
-#   door_relay_1_pin (required)           e.g. GPIO38
+#   door_relay_1_pin (required)           e.g. GPIO38; the default pin
 #   door_relay_2_pin (required; used only if count is 2)
+#   door_relay_allowed_pins ([])          other pins a relay may be moved to,
+#                                         e.g. [GPIO38, GPIO39, GPIO40]; pins
+#                                         used elsewhere are refused
+#   door_relay_1_pin_name ("Door Relay 1 Pin"), door_relay_2_pin_name
 #   door_relay_count ("1")                1 or 2; relay 2 switches with relay 1
 #   door_relay_inverted ("false")         true if the driver is active low
 #   door_relay_pulse_ms ("3000")          default unlock time
@@ -31,6 +37,9 @@
 
 substitutions:
   door_relay_count: "1"
+  door_relay_allowed_pins: []
+  door_relay_1_pin_name: "Door Relay 1 Pin"
+  door_relay_2_pin_name: "Door Relay 2 Pin"
   door_relay_inverted: "false"
   door_relay_pulse_ms: "3000"
   door_lock_type: strike_fail_secure
@@ -41,17 +50,25 @@ substitutions:
   door_exit_button_unlocks: "true"
 
 output:
-  - platform: gpio
+  - platform: runtime_gpio
     id: door_relay_1_out
     pin:
       number: ${door_relay_1_pin}
       inverted: ${door_relay_inverted}
+    allowed_pins: ${door_relay_allowed_pins}
+    pin_select:
+      name: "${door_relay_1_pin_name}"
 
-  - platform: gpio
+  - platform: runtime_gpio
     id: door_relay_2_out
     pin:
       number: ${door_relay_2_pin}
       inverted: ${door_relay_inverted}
+    allowed_pins: ${door_relay_allowed_pins}
+    pin_select:
+      name: "${door_relay_2_pin_name}"
+      # Hidden unless the second relay is in use.
+      internal: ${ door_relay_count != "2" }
 
 lock:
   - platform: door_lock

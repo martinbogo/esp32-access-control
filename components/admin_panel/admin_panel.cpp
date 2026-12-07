@@ -24,6 +24,7 @@
 //   GET  /admin/api/log.csv     ?kind=..., the whole log
 //   GET  /admin/api/learn       learn mode state and the card it caught
 //   POST /admin/api/door        lock type, unlock time, sensor, alarm, exit button
+//   POST /admin/api/output      {"relay": 1 or 2, "pin"}; moves a runtime_gpio relay
 //   POST /admin/api/schedule    {"entries": [{"days", "from", "to"}]}
 //   POST /admin/api/learn       start learn mode
 //   POST /admin/api/cards/lookup  {"card"} or {"uid"}
@@ -48,6 +49,18 @@ static constexpr time_t CLOCK_VALID_AFTER = 1600000000;
 struct StoredNtp {
   char server[NTP_MAX + 1];
 };
+
+// The door lock's relay outputs, in order: relay 1, then relay 2 if used.
+static std::vector<output::BinaryOutput *> door_outputs(door_lock::DoorLock *door) {
+  std::vector<output::BinaryOutput *> outs;
+  if (door->get_output() != nullptr) {
+    outs.push_back(door->get_output());
+  }
+  if (door->get_output_2() != nullptr) {
+    outs.push_back(door->get_output_2());
+  }
+  return outs;
+}
 
 static bool clock_valid() { return ::time(nullptr) >= CLOCK_VALID_AFTER; }
 
@@ -81,6 +94,18 @@ void AdminPanel::setup() {
   this->admin_->add_on_change_callback([this](const std::string &user) {
     this->log_->log(access_log::EventKind::SYSTEM, "web login changed", "web: " + user);
   });
+#ifdef USE_RUNTIME_GPIO
+  // Log relay moves, whether from here, ESPHome's page or Home Assistant.
+  const auto outs = door_outputs(this->door_);
+  for (size_t i = 0; i < outs.size(); i++) {
+    if (auto *rt = runtime_gpio::RuntimeGpioOutput::find(outs[i])) {
+      rt->add_on_pin_change_callback([this, i](uint8_t pin, const std::string &who) {
+        this->log_->log(access_log::EventKind::SYSTEM,
+                        "relay " + std::to_string(i + 1) + " moved to GPIO" + std::to_string(pin), who);
+      });
+    }
+  }
+#endif
   web_server_base::global_web_server_base->add_handler(this);
 }
 
@@ -259,7 +284,20 @@ void AdminPanel::get_status_(web_server_idf::AsyncWebServerRequest *request) {
   door["has_sensor"] = this->door_->has_sensor();
   door["has_exit"] = this->door_->has_exit_button();
   door["last_open"] = st.last_open;
-  door["output"] = this->output_label_;
+  // Relays: pin, and the pins it may move to (runtime_gpio only).
+  JsonArray outputs = door["outputs"].to<JsonArray>();
+  for (auto *out : door_outputs(this->door_)) {
+    JsonObject o = outputs.add<JsonObject>();
+#ifdef USE_RUNTIME_GPIO
+    if (auto *rt = runtime_gpio::RuntimeGpioOutput::find(out)) {
+      o["pin"] = rt->pin();
+      JsonArray allowed = o["allowed"].to<JsonArray>();
+      for (uint8_t p : rt->allowed_pins()) {
+        allowed.add(p);
+      }
+    }
+#endif
+  }
   door["lock_type"] = ds.lock_type;
   door["sensor_mode"] = ds.sensor_mode;
   door["relock"] = ds.relock_on_close != 0;
@@ -447,6 +485,28 @@ void AdminPanel::post_(web_server_idf::AsyncWebServerRequest *request, const std
       }
     });
     this->send_ok_(request);
+  } else if (what == "output") {
+#ifdef USE_RUNTIME_GPIO
+    const auto outs = door_outputs(this->door_);
+    const uint32_t relay = body["relay"] | 0u;
+    const uint32_t pin = body["pin"] | 255u;
+    runtime_gpio::RuntimeGpioOutput *rt =
+        relay >= 1 && relay <= outs.size() ? runtime_gpio::RuntimeGpioOutput::find(outs[relay - 1]) : nullptr;
+    if (rt == nullptr || pin > 48) {
+      this->send_error_(request, 400, "No such relay or pin.");
+      return;
+    }
+    // Checked here so the page can show why; checked again on the main loop.
+    const std::string why = rt->refusal(pin);
+    if (!why.empty()) {
+      this->send_error_(request, 409, why.c_str());
+      return;
+    }
+    this->defer([rt, pin, who]() { rt->set_pin(pin, who); });
+    this->send_ok_(request);
+#else
+    this->send_error_(request, 400, "The relay pins are set in firmware.");
+#endif
   } else if (what == "schedule") {
     JsonArray entries = body["entries"].as<JsonArray>();
     if (entries.isNull() || entries.size() > door_lock::SCHEDULE_MAX) {

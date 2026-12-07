@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `runtime_gpio` output platform: a relay's pin can be changed on the running board
+  with the "Door Relay 1 Pin" / "Door Relay 2 Pin" select entities (ESPHome's page,
+  Home Assistant) or the admin panel's door page, from `door_relay_allowed_pins`.
+  Pins used elsewhere in the config, reserved by the chip or driven by other code
+  are refused, with the reason. Host tests in `tests/test_runtime_gpio_rules.py`.
+
 - Admin panel at `/admin` (`admin_panel`, `packages/admin-panel.yaml`), for what
   ESPHome's page at `/` doesn't do: status summary, event log with filters and CSV,
   reader settings and learn-a-card, door settings and schedule, card look-up and the

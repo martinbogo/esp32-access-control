@@ -80,7 +80,7 @@ section{display:none}section.show{display:block}
 <option value="3">relay, pulse only</option>
 </select></td></tr>
 <tr><th>unlock for</th><td><input id="d-unlock" size="3"> s</td></tr>
-<tr><th>output</th><td><span id="d-output"></span> <span class="dim">- set in firmware</span></td></tr>
+<tr><th>output</th><td id="d-output"></td></tr>
 <tr><th>door sensor</th><td id="d-sensor-cell"><select id="d-sensor"><option value="0">none</option><option value="1">closed = contact closed</option><option value="2">closed = contact open</option></select> <label><input type="checkbox" id="d-relock"> relock when the door closes</label></td></tr>
 <tr><th>held open alarm</th><td>after <input id="d-held" size="3"> s <span class="dim">(0 is off; beeps the readers, logs)</span></td></tr>
 <tr><th>exit button</th><td id="d-exit-cell"><select id="d-exit"><option value="0">none</option><option value="1">unlocks door</option></select></td></tr>
@@ -167,6 +167,20 @@ const days=mask=>mask===127?'every day':DAYS.filter((_,i)=>mask&(1<<i)).join(' '
 const result=e=>e.kind==='granted'?'<span class="ok">granted</span>':e.kind==='denied'?'<span class="bad">denied</span>':'<span class="dim">'+esc(e.text)+'</span>';
 const readerName=id=>{const x=S&&S.readers.find(r=>r.id===id);return x?x.port+' '+x.name:id};
 
+// Relay pins: a select for each relay that may move, rebuilt only when the
+// pins change so a poll doesn't reset a choice being made.
+let outKey='';
+function renderOutputs(outs){
+  const key=JSON.stringify(outs);if(key===outKey)return;outKey=key;
+  $('d-output').innerHTML=outs.map((o,i)=>'relay '+(i+1)+' '+(o.allowed&&o.allowed.length>1?
+    '<select data-relay="'+(i+1)+'">'+o.allowed.map(p=>'<option value="'+p+'"'+(p===o.pin?' selected':'')+'>GPIO'+p+'</option>').join('')+'</select>':
+    o.pin!==undefined?'GPIO'+o.pin:'')).join(', ')+' <span class="dim">- pins used elsewhere are refused</span>';
+  Q('[data-relay]').forEach(sel=>sel.onchange=()=>{
+    const r=+sel.dataset.relay,p=+sel.value;
+    if(confirm('Move relay '+r+' to GPIO'+p+'? It switches now.'))act('output',{relay:r,pin:p},'Moved.').then(j=>{outKey='';if(!j)renderOutputs(outs)});
+    else{outKey='';renderOutputs(outs)}});
+}
+
 function render(){
   const s=S,d=s.door;
   $('h-name').textContent=s.name;document.title=s.name+' - access control';
@@ -179,7 +193,7 @@ function render(){
   $('r-table').innerHTML='<tr><th>port</th><th>name</th><th>type</th><th>LED</th><th>beep</th></tr>'+
     s.readers.map(x=>'<tr><td>'+esc(x.port)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.type)+'</td><td>'+(x.led_inverted?'active low':'active high')+'</td><td>'+(x.beep_inverted?'active low':'active high')+'</td></tr>').join('');
   // Door
-  $('d-output').textContent=d.output||'-';
+  renderOutputs(d.outputs||[]);
   $('sc-table').innerHTML='<tr><th>days</th><th>from</th><th>to</th><th></th></tr>'+(d.schedule.map((e,i)=>'<tr><td>'+days(e.days)+'</td><td>'+hhmm(e.from)+'</td><td>'+hhmm(e.to)+'</td><td><a href="#door" data-rm="'+i+'">remove</a></td></tr>').join('')||'<tr><td class="dim" colspan="4">none</td></tr>');
   Q('[data-rm]').forEach(a=>a.onclick=e=>{e.preventDefault();saveSchedule(d.schedule.filter((_,i)=>i!==+a.dataset.rm))});
   // Cards

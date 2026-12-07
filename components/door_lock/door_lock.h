@@ -74,6 +74,9 @@ class DoorLock : public lock::Lock, public Component {
   // Any thread.
   DoorSettings get_settings() const;
   DoorStatus get_status() const;
+  // The relay outputs (output_2 is nullptr with one relay).
+  output::BinaryOutput *get_output() const { return this->output_; }
+  output::BinaryOutput *get_output_2() const { return this->output_2_; }
   bool has_sensor() const { return this->sensor_ != nullptr; }
   bool has_exit_button() const { return this->exit_ != nullptr; }
   // Main loop only. Validates, saves to flash and logs. Returns nullptr on

@@ -13,6 +13,9 @@ substitutions:
   # Example values; see examples/access-control.yaml.
   door_relay_1_pin: GPIO38
   door_relay_2_pin: GPIO39
+  # Pins on J1 a relay may be moved to from the running board ("Door Relay 1
+  # Pin"); one used elsewhere in this config is refused.
+  door_relay_allowed_pins: [GPIO38, GPIO39, GPIO40, GPIO41, GPIO42]
   # Example values on J1, like the relays: a door contact and an exit button,
   # each switching to GND. door-relays.yaml's door_sensor_mode and
   # door_exit_button_unlocks set what they do; the admin panel can change it.
