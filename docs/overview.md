@@ -32,8 +32,8 @@ No I2C devices on the board.
 ## Required by the example
 
 - Secrets: `wifi_ssid`, `wifi_password`, `api_encryption_key`,
-  `fallback_ap_password`, `web_server_username`, `web_server_password`, and for
-  access-control.yaml `push_auth_token` and `syslog_server`.
+  `fallback_ap_password`, `web_server_username`, `web_server_password`. The push token
+  and syslog server are settings entities on the device.
 - Wiegand needs ESPHome 2025.3 or newer.
 
 ## Notes

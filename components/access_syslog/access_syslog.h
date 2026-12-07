@@ -17,7 +17,12 @@ namespace access_syslog {
 
 class AccessSyslog : public web_server_idf::AsyncWebHandler, public Component {
  public:
+  // The server from the config, if any; a run-time server replaces it.
   void set_server(const std::string &server) { this->server_ = server; }
+  // Main loop (a settings entity). Empty falls back to the config's server;
+  // with neither, syslog is off and messages are dropped. Returns false, and
+  // changes nothing, for a value that isn't an IPv4 address or a hostname.
+  bool set_runtime_server(const std::string &server);
   void set_port(uint16_t port) { this->port_ = port; }
   void set_hostname(const std::string &hostname) { this->hostname_ = hostname; }
   void set_facility(uint8_t facility) { this->facility_ = facility; }
@@ -68,8 +73,13 @@ class AccessSyslog : public web_server_idf::AsyncWebHandler, public Component {
   access_db::AccessDb *access_db_{nullptr};
   push_auth::PushAuth *auth_{nullptr};
   int socket_{-1};
-  // Guarded by mutex_ (any thread): the queue and the resolved address.
+  // Guarded by mutex_ (any thread): the queue, the server in use and its
+  // generation (bumped on every change, so a lookup for an old server is
+  // ignored), and the resolved address.
   std::mutex mutex_;
+  std::string runtime_server_;
+  std::string host_;
+  uint32_t host_gen_{0};
   std::deque<std::string> pending_;
   struct sockaddr_in dest_ {};
   bool dest_valid_{false};
