@@ -40,6 +40,13 @@ A syslog hostname is resolved in the background; until it is known, syslog messa
 
 A successful tag lookup publishes the matched user, pulses the door relay and logs to syslog.
 
+Access database keys are decimal numbers up to 64 bits, so 26-, 34- and 37-bit Wiegand
+tags all work (ESPHome reports a 37-bit tag as a 35-bit number). Parsing stops at the
+first non-digit; a key or tag that doesn't start with a digit never matches, and such
+keys in an upload are skipped, as are keys that repeat an earlier one. The database on
+flash is rebuilt in the 64-bit format on the next push; until then a database written by
+older firmware is still used, except that tags over 32 bits don't match in it.
+
 ## `examples/simple.yaml`
 
 A bring-up config: LED on GPIO8, reader LED/beeper switches, Wiegand reader 1, and text
@@ -50,6 +57,7 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 
 `access_db` (sensor, text_sensor, binary_sensor), `access_site` (text_sensor),
 `access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor).
+The access database index is tested on the host by `tests/test_access_db_index.py`.
 All options are used by `examples/access-control.yaml`, which CI compiles.
 
 ```bash

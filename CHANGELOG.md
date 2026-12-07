@@ -30,6 +30,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- 37-bit Wiegand tags (35-bit numbers) were parsed with `strtoul`, which is 32
+  bits on the ESP32 and saturates, so every 37-bit tag had the key 4294967295
+  and one such card in the database matched all of them. Keys are now 64 bits,
+  in a new on-flash format ('ACD2') written on the next push; a database in the
+  old format is still read, but never matches 4294967295 or a tag over 32 bits.
+  A tag or key that doesn't start with a digit no longer matches key 0, and
+  repeated keys in an upload are dropped with a warning. The index code is in
+  `access_db_index.h`, tested on the host by `tests/test_access_db_index.py`.
 - The reader LED and beeper no longer stay on after a granted tag; the new
   `wiegand_acknowledge` script switches them off again.
 - Access database uploads and unlock requests failed on current ESPHome

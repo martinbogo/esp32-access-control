@@ -1,4 +1,5 @@
 #include "access_db.h"
+#include "access_db_index.h"
 
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "esphome/core/application.h"
@@ -21,7 +22,6 @@ namespace esphome {
 namespace access_db {
 
 static const char *const TAG = "access_db";
-static constexpr uint32_t ACCESS_DB_MAGIC = 0x42444341;  // 'ACDB' little-endian
 static constexpr size_t STREAM_CHUNK_SIZE = 4096;
 // Longest a PUT upload may take from its start, however many receive timeouts.
 static constexpr uint32_t UPLOAD_DEADLINE_MS = 30000;
@@ -29,18 +29,6 @@ static constexpr uint32_t UPLOAD_DEADLINE_MS = 30000;
 static constexpr uint32_t UPLOAD_WATCHDOG_MS = 60000;
 
 AccessDb *global_access_db = nullptr;  // NOLINT
-
-struct __attribute__((packed)) AccessDbFileHeader {
-  uint32_t magic;
-  uint32_t version;
-  uint32_t entry_count;
-  uint32_t index_offset;
-};
-
-struct __attribute__((packed)) IndexEntry {
-  uint32_t rfid;
-  uint32_t record_offset;
-};
 
 static bool write_u16(FILE *f, uint16_t value) { return fwrite(&value, sizeof(value), 1, f) == 1; }
 
@@ -436,7 +424,7 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
   }
 
   struct PendingEntry {
-    uint32_t rfid;
+    uint64_t rfid;
     std::string uid;
     std::string name;
     std::string nickname;
@@ -447,7 +435,10 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
 
   for (JsonPair kv : cards) {
     PendingEntry entry;
-    entry.rfid = parse_rfid_key_(kv.key().c_str());
+    if (!access_db_parse_key(kv.key().c_str(), entry.rfid)) {
+      ESP_LOGW(TAG, "Skipping card '%s': not a decimal number", kv.key().c_str());
+      continue;
+    }
     JsonObject card = kv.value().as<JsonObject>();
     if (card.isNull()) {
       continue;
@@ -464,8 +455,16 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
     entries.push_back(std::move(entry));
   }
 
-  std::sort(entries.begin(), entries.end(),
-            [](const PendingEntry &a, const PendingEntry &b) { return a.rfid < b.rfid; });
+  std::stable_sort(entries.begin(), entries.end(),
+                   [](const PendingEntry &a, const PendingEntry &b) { return a.rfid < b.rfid; });
+  // Two keys that parse to the same number ("0123" and "123") would make a
+  // lookup's answer depend on the search path; keep the first.
+  auto dup = std::unique(entries.begin(), entries.end(),
+                         [](const PendingEntry &a, const PendingEntry &b) { return a.rfid == b.rfid; });
+  if (dup != entries.end()) {
+    ESP_LOGW(TAG, "Dropping %u cards whose keys repeat an earlier one", static_cast<unsigned>(entries.end() - dup));
+    entries.erase(dup, entries.end());
+  }
 
   const std::string db_tmp = this->mount_path_ + "/access.db.tmp";
   remove(db_tmp.c_str());
@@ -480,11 +479,11 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
     return false;
   }
 
-  std::vector<IndexEntry> index;
+  std::vector<IndexEntryV2> index;
   index.reserve(entries.size());
 
   for (const auto &entry : entries) {
-    IndexEntry idx{};
+    IndexEntryV2 idx{};
     idx.rfid = entry.rfid;
     idx.record_offset = static_cast<uint32_t>(ftell(db_file));
     index.push_back(idx);
@@ -497,7 +496,7 @@ bool AccessDb::build_index_from_json_file_(const std::string &json_path, std::st
   }
 
   AccessDbFileHeader header{};
-  header.magic = ACCESS_DB_MAGIC;
+  header.magic = ACCESS_DB_MAGIC_V2;
   header.version = version;
   header.entry_count = static_cast<uint32_t>(entries.size());
   header.index_offset = static_cast<uint32_t>(ftell(db_file));
@@ -538,9 +537,12 @@ bool AccessDb::load_header_() {
   }
   fclose(file);
 
-  if (header.magic != ACCESS_DB_MAGIC) {
+  if (!access_db_magic_known(header.magic)) {
     this->index_loaded_ = false;
     return false;
+  }
+  if (header.magic == ACCESS_DB_MAGIC_V1) {
+    ESP_LOGW(TAG, "Database is in the 32-bit key format; tags over 32 bits won't match until the next push");
   }
 
   this->header_.magic = header.magic;
@@ -551,21 +553,17 @@ bool AccessDb::load_header_() {
   return true;
 }
 
-uint32_t AccessDb::parse_rfid_key_(const std::string &rfid_code) {
-  char *end = nullptr;
-  const unsigned long value = strtoul(rfid_code.c_str(), &end, 10);
-  if (end == rfid_code.c_str()) {
-    return 0;
-  }
-  return static_cast<uint32_t>(value);
-}
-
 AccessDbLookupResult AccessDb::lookup(const std::string &rfid_code) {
   std::lock_guard<std::mutex> lock(this->db_mutex_);
   if (!this->index_loaded_) {
     return {};
   }
-  AccessDbLookupResult result = this->lookup_loaded_(parse_rfid_key_(rfid_code));
+  uint64_t key = 0;
+  if (!access_db_parse_key(rfid_code, key)) {
+    ESP_LOGW(TAG, "Tag '%s' is not a decimal number; no match", rfid_code.c_str());
+    return {};
+  }
+  AccessDbLookupResult result = this->lookup_loaded_(key);
   if (result.found) {
     this->last_match_ = result;
   }
@@ -585,18 +583,14 @@ AccessDbLookupResult AccessDb::lookup_by_uid(const std::string &uid) {
   }
 
   for (uint32_t i = 0; i < this->header_.entry_count; i++) {
-    const long index_offset = static_cast<long>(this->header_.index_offset + i * sizeof(IndexEntry));
-    if (fseek(file, index_offset, SEEK_SET) != 0) {
-      continue;
-    }
-
-    IndexEntry entry{};
-    if (fread(&entry, sizeof(entry), 1, file) != 1) {
+    uint64_t rfid = 0;
+    uint32_t record_offset = 0;
+    if (!access_db_read_entry(file, this->header_.magic, this->header_.index_offset, i, rfid, record_offset)) {
       continue;
     }
 
     AccessDbLookupResult candidate;
-    if (!this->read_record_at_(file, entry.record_offset, candidate)) {
+    if (!this->read_record_at_(file, record_offset, candidate)) {
       continue;
     }
 
@@ -619,7 +613,7 @@ bool AccessDb::read_record_at_(FILE *file, uint32_t record_offset, AccessDbLooku
   return read_string(file, result.uid) && read_string(file, result.name) && read_string(file, result.nickname);
 }
 
-AccessDbLookupResult AccessDb::lookup_loaded_(uint32_t rfid) const {
+AccessDbLookupResult AccessDb::lookup_loaded_(uint64_t rfid) const {
   AccessDbLookupResult result;
 
   FILE *file = fopen(this->db_path_.c_str(), "rb");
@@ -627,46 +621,17 @@ AccessDbLookupResult AccessDb::lookup_loaded_(uint32_t rfid) const {
     return result;
   }
 
-  if (this->header_.entry_count == 0) {
-    fclose(file);
-    return result;
-  }
-
-  size_t left = 0;
-  size_t right = this->header_.entry_count - 1;
-
-  while (left <= right) {
-    const size_t mid = left + ((right - left) / 2);
-    const long offset = static_cast<long>(this->header_.index_offset + mid * sizeof(IndexEntry));
-
-    if (fseek(file, offset, SEEK_SET) != 0) {
-      fclose(file);
-      return result;
-    }
-
-    IndexEntry entry{};
-    if (fread(&entry, sizeof(entry), 1, file) != 1) {
-      fclose(file);
-      return result;
-    }
-
-    if (entry.rfid == rfid) {
-      if (!this->read_record_at_(file, entry.record_offset, result)) {
-        fclose(file);
-        return {};
-      }
+  AccessDbFileHeader header{};
+  header.magic = this->header_.magic;
+  header.version = this->header_.version;
+  header.entry_count = this->header_.entry_count;
+  header.index_offset = this->header_.index_offset;
+  uint32_t record_offset = 0;
+  if (access_db_find(file, header, rfid, record_offset)) {
+    if (this->read_record_at_(file, record_offset, result)) {
       result.found = true;
-      fclose(file);
-      return result;
-    }
-
-    if (entry.rfid < rfid) {
-      left = mid + 1;
     } else {
-      if (mid == 0) {
-        break;
-      }
-      right = mid - 1;
+      result = {};
     }
   }
 
