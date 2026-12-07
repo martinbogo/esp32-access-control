@@ -36,9 +36,9 @@ Wi-Fi drops, so nobody can knock the device off Wi-Fi and point it at another ne
 and the default login stops working. Only a power-up or the reset button (or USB) opens
 it again: a restart the device does itself, such as ESPHome's reboot after 15 minutes
 without Wi-Fi or the API, keeps it closed, so jamming Wi-Fi can't reopen it. A device
-with no saved network always opens. Improv over USB works at any time. A factory reset (button) clears Wi-Fi and
-the web login and erases the card list, and the board makes a new API key, which Home
-Assistant then needs.
+with no saved network always opens. Improv over USB works at any time. A factory reset
+(button) clears Wi-Fi and the web login and erases the card list and the event log, and
+the board makes a new API key, which Home Assistant then needs.
 
 Risk: the setup hotspot is open, so for those minutes anyone in range can set a new
 board's Wi-Fi or first password, and with it read the API key. Do first-time setup where
@@ -96,12 +96,27 @@ Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at
 | `relock_on_close` | true | end a timed unlock when the door closes after opening |
 | `held_open_alarm` | 0s | log "held open" after this long open; 0s is off |
 | `exit_button_unlocks` | true | the exit button starts a timed unlock |
+| `access_log_id` | | log door events, and beep every reader while held open |
 
 Fail-safe strikes and maglocks are powered while locked, from boot. Home Assistant sees
 a lock: lock, unlock (held unlocked; a timed unlock for `pulse`) and open (timed). The
 door sensor tells an opened door from a forced one (opened while locked) and logs both.
 `DoorLock::set_settings()` replaces these values at run time, adds an unlock schedule
 (up to 8 entries, used once the clock is set) and keeps them in flash.
+
+### `access_log` component
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `access_db_id` | required | the log files go on its LittleFS partition |
+| `syslog_id` | | also send each event to syslog |
+
+Keeps the last 500 events (granted, denied, door, start-up, card list loaded) in PSRAM and the
+last 250 to 500 in flash, in two files appended in turn, so a write never rewrites old
+records. Times are the clock's once it is set (Home Assistant time), else uptime.
+Reader packages register with it (`*_port`, `*_reader_name`); `access-grant.yaml`
+reports each tag. Learn mode (`start_learn()`) reports the next frame from any reader in
+detail: bits, hex, card-list key, H10301 fields and whether the card is in the list.
 
 ## `examples/access-control.yaml`
 
@@ -122,9 +137,10 @@ Bundle that includes the packages below except `door-inputs.yaml`. Set their req
 | `push-auth.yaml` | `push_auth_cfg`; token auth for HTTP endpoints; "Push Token" entity | `push_auth_header` (Authorization), `push_auth_alt_header` (X-Push-Token) |
 | `access-db.yaml` | `access_db_cfg`; tag database in a LittleFS partition; lookup result entities | `access_db_path` (/access-db), `access_db_max_body_size` (131072), `access_db_partition_label` (storage), `access_db_mount_path` (/storage) |
 | `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); "Syslog Server" entity (IPv4 address or hostname; IPv6 not supported; empty is off) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
+| `access-log.yaml` | `access_log_cfg`, the event log | |
 | `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure), `door_sensor_mode` (contact_closed) |
 | `door-inputs.yaml` | door contact and exit button for the lock (not in the bundle) | `door_sensor_pin`, `door_exit_button_pin` (required) |
-| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
+| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, log entry, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |
 
 Every entity name is also a substitution (`*_name`); see each file's header. Packages
@@ -168,7 +184,9 @@ Uploads must finish within 30 seconds (PUT; receive timeouts are retried until t
 
 A syslog hostname is resolved in the background; until it is known, syslog messages are held (the latest 8) and sent when it resolves, so a grant never waits on DNS. The address is looked up again after a reconnect or a failed send.
 
-A successful tag lookup publishes the matched user, unlocks the door and logs to syslog.
+A successful tag lookup publishes the matched user, logs it, unlocks the door and sends
+it to syslog. Reader packages also take `*_port` and `*_reader_name`, how the log names
+them.
 
 Access database keys are decimal numbers up to 64 bits, so 26-, 34- and 37-bit Wiegand
 tags all work (ESPHome reports a 37-bit tag as a 35-bit number). Parsing stops at the
@@ -197,7 +215,8 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 `clock_data` (clock-and-data reader; its ABA Track 2 decoder is tested by
 `tests/test_aba_track2.py`; the access database index by `tests/test_access_db_index.py`),
 `access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
-`door_lock` (lock; its rules and schedule are tested by `tests/test_door_lock_logic.py`).
+`door_lock` (lock; its rules and schedule are tested by `tests/test_door_lock_logic.py`),
+`access_log` (its records, CSV fields and H10301 decode by `tests/test_access_log_record.py`).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

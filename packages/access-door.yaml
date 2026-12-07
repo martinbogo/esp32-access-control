@@ -1,6 +1,6 @@
 # The whole door controller: push auth, access database, site/syslog, door
-# lock, the shared grant check and one Wiegand reader. Include this one and
-# give it the pins:
+# lock, event log, the shared grant check and one Wiegand reader. Include
+# this one and give it the pins:
 #
 #   packages:
 #     access-door: !include ../packages/access-door.yaml
@@ -24,6 +24,7 @@ packages:
   push-auth: !include push-auth.yaml
   access-db: !include access-db.yaml
   access-site: !include access-site.yaml
+  access-log: !include access-log.yaml
   door-relays: !include door-relays.yaml
   access-grant: !include access-grant.yaml
   wiegand-reader: !include wiegand-reader.yaml

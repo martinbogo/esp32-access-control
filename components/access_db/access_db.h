@@ -11,8 +11,10 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace esphome {
 namespace access_db {
@@ -44,6 +46,12 @@ class AccessDb : public web_server_idf::AsyncWebHandler, public Component {
   AccessDbLookupResult get_last_match() const {
     std::lock_guard<std::mutex> lock(this->db_mutex_);
     return this->last_match_;
+  }
+  bool fs_mounted() const { return this->fs_mounted_; }
+  const std::string &mount_path() const { return this->mount_path_; }
+  // Called on the HTTP task after a pushed list is loaded: version, count.
+  void add_on_loaded_callback(std::function<void(uint32_t, uint32_t)> cb) {
+    this->loaded_callbacks_.push_back(std::move(cb));
   }
   bool index_loaded() const {
     std::lock_guard<std::mutex> lock(this->db_mutex_);
@@ -108,6 +116,8 @@ class AccessDb : public web_server_idf::AsyncWebHandler, public Component {
   bool index_loaded_{false};
   std::string db_path_;
   AccessDbLookupResult last_match_{};
+  // Added at setup, before any push can arrive.
+  std::vector<std::function<void(uint32_t, uint32_t)>> loaded_callbacks_;
 
   sensor::Sensor *version_sensor_{nullptr};
   sensor::Sensor *entry_count_sensor_{nullptr};
