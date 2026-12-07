@@ -22,7 +22,8 @@ library, and it is mostly hardware: the ESPHome firmware is one part of three.
 - `case/` is OpenSCAD, not ESPHome. Build it with `make -C case`; the
   **Case** workflow does the same. Open `case/case.scad`, never the other
   `.scad` files. Dimensions of the board, display and reader are in
-  `case/config.scad` with their sources.
+  `case/config.scad` with their sources. `case/solidcraft/*.sc` are the same case
+  as SolidCraft designs; edit them in SolidCraft, never by hand.
 - The MCU is an ESP32-S3-N16R8: 16MB flash, octal PSRAM. GPIO35-37 are used
   by the PSRAM; never assign them.
 - The board has two Wiegand readers. Wiegand lines are level-shifted to 5V,

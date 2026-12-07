@@ -40,6 +40,29 @@ STLs are named `<part>-<orientation>-<display>.stl`.
 For `assembly`, `exploded=60` pulls the parts apart and `with_stand=true` seats the case in the stand.
 Every dimension lives in `config.scad`.
 
+## SolidCraft
+
+`solidcraft/` holds the same case as SolidCraft designs, one per layout:
+`kiosk-portrait.sc` and `kiosk-landscape.sc`. Each has the shell, bezel and stand as bodies, in the
+same frame as `config.scad`: the case lies on its back with the front up, the shell and bezel where
+they sit when assembled, and the stand beside them.
+
+- Every `config.scad` dimension is a parameter of the same name. The derived ones are expressions,
+  so changing a size moves everything that depends on it.
+- `is4` picks the display: `0` for 3.5", `1` for 4.0".
+- Volumes match the OpenSCAD parts to within 0.05% in every layout and display size. The
+  difference comes from OpenSCAD drawing circles as 48-sided polygons.
+
+`solidcraft/port_from_scad.py` writes the build scripts the designs were made from:
+
+```bash
+python3 case/solidcraft/port_from_scad.py /tmp/kiosk
+solidcraft-cli run /tmp/kiosk/kiosk-portrait.json --save case/solidcraft/kiosk-portrait.sc
+```
+
+The OpenSCAD files and the SolidCraft designs are separate sources: a change to one is not carried
+to the other.
+
 ## Parts
 
 | File | What it is |

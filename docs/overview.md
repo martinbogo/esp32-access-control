@@ -29,7 +29,8 @@ No I2C devices on the board.
   Wiegand tag reading). All board and pin choices live in examples.
 - `examples/common/preset-*credentials.yaml`: credentials from secrets, for installed
   boards. `examples/secrets.yaml.example`: their dummy secrets.
-- `case/`: OpenSCAD kiosk case. `make -C case` renders STLs; see `case/README.md`.
+- `case/`: OpenSCAD kiosk case (`make -C case` renders STLs), and the same case as
+  SolidCraft designs in `case/solidcraft/`; see `case/README.md`.
 - `datasheets/`: manufacturer PDFs, each with a `-license.txt`.
 - `scripts/`: tooling (list-configs, release, secrets and datasheet checks).
 - `docs/configuration.md`: what the example config does and needs.

@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- SolidCraft designs of the kiosk case, `case/solidcraft/kiosk-portrait.sc` and
+  `kiosk-landscape.sc`: shell, bezel and stand with every `config.scad` dimension as a
+  parameter, and `is4` to switch between the 3.5" and 4.0" display. Built by
+  `case/solidcraft/port_from_scad.py`; volumes match the OpenSCAD parts within 0.05%.
+
 - `runtime_gpio` output platform: a relay's pin can be changed on the running board
   with the "Door Relay 1 Pin" / "Door Relay 2 Pin" select entities (ESPHome's page,
   Home Assistant) or the admin panel's door page, from `door_relay_allowed_pins`.
