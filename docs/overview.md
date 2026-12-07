@@ -20,10 +20,11 @@ No I2C devices on the board.
   Reader packages prefix every id with `*_id`, so they can be included once per port.
 - `components/`: C++ `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`,
   `web_admin`, `setup_window`, `device_key`, `door_lock`, `access_log`,
-  `admin_panel` (page source `admin_page.html`; `scripts/build-admin-page.py` embeds it).
+  `runtime_gpio` (relay pin set at run time), `admin_panel` (page source
+  `admin_page.html`; `scripts/build-admin-page.py` embeds it).
 - `examples/two-readers.yaml`: Wiegand on reader 1, clock-and-data on reader 2.
 - `tests/`: pytest; compiles the clock-and-data decoder, the access database index, the
-  web password rules, the door lock rules and log records on the host.
+  web password rules, the door lock rules, log records and relay pin rules on the host.
 - `examples/simple.yaml`: bring-up config (LED switch, reader LED and beeper,
   Wiegand tag reading). All board and pin choices live in examples.
 - `examples/common/preset-*credentials.yaml`: credentials from secrets, for installed

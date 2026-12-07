@@ -18,6 +18,9 @@ substitutions:
   # are the S3's USB pins.
   door_relay_1_pin: GPIO38
   door_relay_2_pin: GPIO39
+  # Pins on J1 a relay may be moved to from the running board ("Door Relay 1
+  # Pin"); one used elsewhere in this config is refused.
+  door_relay_allowed_pins: [GPIO38, GPIO39, GPIO40, GPIO41, GPIO42]
 
 esphome:
   name: access-control

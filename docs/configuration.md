@@ -105,6 +105,26 @@ door sensor tells an opened door from a forced one (opened while locked) and log
 The admin panel replaces these values at run time, adds an unlock schedule (up to 8
 entries, used once the clock is set) and keeps them in flash.
 
+### `runtime_gpio` output platform
+
+A binary output, like ESPHome's `gpio`, whose pin can be changed on the running board.
+`door-relays.yaml` uses it for the relays.
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `pin` | required | the default pin; its `inverted` applies to every pin |
+| `allowed_pins` | [] | other pins it may move to (the default is always allowed); not GPIO19/20 or 22 to 32 |
+| `pin_select` | | a select entity (config category) to choose the pin |
+
+The pin is kept in flash and applies at once: the new pin takes the output's state, and
+the old one is driven to off until the next restart. A pin is refused if the rest of the
+config uses it (from ESPHome's pin registry at build time, so the reason names the user,
+e.g. "binary_sensor Door Contact"), another `runtime_gpio` output has it, the chip
+reserves it (flash, PSRAM), or other code already drives it as an output. A saved pin
+that is refused at boot, for example after a config change, falls back to the default
+with a warning. Inputs set up outside the YAML can't be detected; keep them out of
+`allowed_pins`.
+
 ### `access_log` component
 
 | Option | Default | Meaning |
@@ -125,7 +145,8 @@ The admin panel shows all of it.
 The panel at `/admin` and its JSON API under `/admin/api/`, behind the web login, for
 what ESPHome's page at `/` doesn't do: a status summary, the event log (filters, CSV),
 reader settings (read-only; set in YAML) and learn a card, door settings and schedule,
-card look-up and the last push's source, controller name, syslog port, NTP server,
+moving a relay to another allowed pin (`runtime_gpio`), card look-up and the last
+push's source, controller name, syslog port, NTP server,
 Wi-Fi change (the previous network comes back after a minute if the new one fails) and a
 new push token. Entities stay on ESPHome's page. POSTs must be `application/json`, which
 keeps cross-site form posts out.
@@ -134,7 +155,6 @@ keeps cross-site form posts out.
 |--------|---------|---------|
 | `access_log_id`, `door_lock_id`, `access_db_id`, `access_site_id`, `access_syslog_id` | required | what the panel shows and sets |
 | `push_token_text_id` | | the "Push Token" entity; a new token is saved through it |
-| `door_output_label` | | how the status page names the lock's output |
 | `ntp_server` | pool.ntp.org | the SNTP server until one is set in the panel |
 
 Edit `components/admin_panel/admin_page.html`, then run `scripts/build-admin-page.py`,
@@ -160,10 +180,10 @@ Bundle that includes the packages below except `door-inputs.yaml`. Set their req
 | `access-db.yaml` | `access_db_cfg`; tag database in a LittleFS partition; lookup result entities | `access_db_path` (/access-db), `access_db_max_body_size` (131072), `access_db_partition_label` (storage), `access_db_mount_path` (/storage) |
 | `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); "Syslog Server" entity (IPv4 address or hostname; IPv6 not supported; empty is off) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
 | `access-log.yaml` | `access_log_cfg`, the event log | |
-| `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure), `door_sensor_mode` (contact_closed) |
+| `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure), `door_sensor_mode` (contact_closed), `door_relay_allowed_pins` ([]) |
 | `door-inputs.yaml` | door contact and exit button for the lock (not in the bundle) | `door_sensor_pin`, `door_exit_button_pin` (required) |
 | `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, log entry, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
-| `admin-panel.yaml` | the admin panel at `/admin`, and an SNTP clock | `admin_panel_ntp_server` (pool.ntp.org), `admin_panel_door_output_label` |
+| `admin-panel.yaml` | the admin panel at `/admin`, and an SNTP clock | `admin_panel_ntp_server` (pool.ntp.org) |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |
 
 Every entity name is also a substitution (`*_name`); see each file's header. Packages
@@ -240,7 +260,8 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 `access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
 `door_lock` (lock; its rules and schedule are tested by `tests/test_door_lock_logic.py`),
 `access_log` (its records, CSV fields and H10301 decode by `tests/test_access_log_record.py`),
-`admin_panel` (the panel at `/admin`).
+`admin_panel` (the panel at `/admin`), `runtime_gpio` (output on a pin chosen at run time;
+its rules are tested by `tests/test_runtime_gpio_rules.py`).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

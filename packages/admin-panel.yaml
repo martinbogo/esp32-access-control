@@ -9,11 +9,9 @@
 #
 # Substitutions (default):
 #   admin_panel_ntp_server (pool.ntp.org)   until one is set in the panel
-#   admin_panel_door_output_label ("relay 1 (${door_relay_1_pin})")
 
 substitutions:
   admin_panel_ntp_server: pool.ntp.org
-  admin_panel_door_output_label: "relay 1 (${door_relay_1_pin})"
 
 time:
   - platform: sntp
@@ -26,5 +24,4 @@ admin_panel:
   access_site_id: access_site_cfg
   access_syslog_id: access_syslog_cfg
   push_token_text_id: push_auth_token_text
-  door_output_label: "${admin_panel_door_output_label}"
   ntp_server: ${admin_panel_ntp_server}

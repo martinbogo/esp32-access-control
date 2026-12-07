@@ -40,7 +40,6 @@ CONF_ACCESS_DB_ID = "access_db_id"
 CONF_ACCESS_SITE_ID = "access_site_id"
 CONF_ACCESS_SYSLOG_ID = "access_syslog_id"
 CONF_PUSH_TOKEN_TEXT_ID = "push_token_text_id"
-CONF_DOOR_OUTPUT_LABEL = "door_output_label"
 CONF_NTP_SERVER = "ntp_server"
 
 CONFIG_SCHEMA = cv.All(
@@ -58,8 +57,6 @@ CONFIG_SCHEMA = cv.All(
                 _cls("access_syslog", "AccessSyslog")
             ),
             cv.Optional(CONF_PUSH_TOKEN_TEXT_ID): cv.use_id(text.Text),
-            # Shown on the door page, e.g. "relay 1 (GPIO38)".
-            cv.Optional(CONF_DOOR_OUTPUT_LABEL, default=""): cv.string,
             # Used until one is set from the panel.
             cv.Optional(CONF_NTP_SERVER, default="pool.ntp.org"): cv.All(
                 cv.string, cv.Length(max=63)
@@ -85,5 +82,4 @@ async def to_code(config):
                 await cg.get_variable(config[CONF_PUSH_TOKEN_TEXT_ID])
             )
         )
-    cg.add(var.set_door_output_label(config[CONF_DOOR_OUTPUT_LABEL]))
     cg.add(var.set_default_ntp(config[CONF_NTP_SERVER]))

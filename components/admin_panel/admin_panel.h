@@ -12,6 +12,10 @@
 #include "esphome/core/defines.h"
 #include "esphome/core/preferences.h"
 
+#ifdef USE_RUNTIME_GPIO
+#include "esphome/components/runtime_gpio/runtime_gpio.h"
+#endif
+
 #include <ArduinoJson.h>
 
 #include <string>
@@ -33,7 +37,6 @@ class AdminPanel : public web_server_idf::AsyncWebHandler, public Component {
   void set_site(access_site::AccessSite *s) { this->site_ = s; }
   void set_syslog(access_syslog::AccessSyslog *s) { this->syslog_ = s; }
   void set_push_token_text(text::Text *t) { this->token_text_ = t; }
-  void set_door_output_label(const std::string &s) { this->output_label_ = s; }
   void set_default_ntp(const std::string &s) { this->default_ntp_ = s; }
 
   void setup() override;
@@ -69,7 +72,6 @@ class AdminPanel : public web_server_idf::AsyncWebHandler, public Component {
   access_site::AccessSite *site_{nullptr};
   access_syslog::AccessSyslog *syslog_{nullptr};
   text::Text *token_text_{nullptr};
-  std::string output_label_;
   std::string default_ntp_{"pool.ntp.org"};
 
   ESPPreferenceObject ntp_pref_;
