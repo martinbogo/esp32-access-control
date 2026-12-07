@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Admin panel at `/admin` (`admin_panel`, `packages/admin-panel.yaml`), for what
+  ESPHome's page at `/` doesn't do: status summary, event log with filters and CSV,
+  reader settings and learn-a-card, door settings and schedule, card look-up and the
+  last push's source, controller name, syslog port, NTP server, Wi-Fi change (goes
+  back after a minute if it fails) and a new push token. Light, dark or system theme.
+  Behind the web login; POSTs must be JSON. The login page moves to
+  `/admin/password` once the password is set.
+- SNTP clock next to Home Assistant's, so the log and schedule have the time.
+
 - `access_log` component (`packages/access-log.yaml`): the last 500 events
   (granted, denied, door, start-up, card list loaded) in PSRAM and the last 250 to 500 in
   flash, each also sent to syslog. Reader packages register with it, and learn

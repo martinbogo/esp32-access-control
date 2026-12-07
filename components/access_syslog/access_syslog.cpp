@@ -1,4 +1,5 @@
 #include "access_syslog.h"
+#include "esphome/core/helpers.h"
 
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "esphome/components/network/util.h"
@@ -62,8 +63,26 @@ bool AccessSyslog::set_runtime_server(const std::string &server) {
   return true;
 }
 
+void AccessSyslog::set_runtime_port(uint16_t port) {
+  uint32_t stored = port;
+  this->port_pref_.save(&stored);
+  this->port_ = port == 0 ? this->config_port_ : port;
+  {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->dest_valid_ = false;
+    this->host_gen_++;
+  }
+  this->resolve_attempted_ = false;
+}
+
 void AccessSyslog::setup() {
   global_access_syslog = this;
+  this->config_port_ = this->port_;
+  this->port_pref_ = global_preferences->make_preference<uint32_t>(fnv1_hash("access_syslog_port"));
+  uint32_t stored_port = 0;
+  if (this->port_pref_.load(&stored_port) && stored_port > 0 && stored_port <= 65535) {
+    this->port_ = (uint16_t) stored_port;
+  }
   {
     std::lock_guard<std::mutex> lock(this->mutex_);
     if (this->runtime_server_.empty()) {
@@ -113,7 +132,7 @@ void AccessSyslog::dump_config() {
   if (host.empty()) {
     ESP_LOGCONFIG(TAG, "  Server: NOT SET, syslog off");
   } else {
-    ESP_LOGCONFIG(TAG, "  Server: %s:%u", host.c_str(), this->port_);
+    ESP_LOGCONFIG(TAG, "  Server: %s:%u", host.c_str(), (unsigned) this->port_);
   }
   ESP_LOGCONFIG(TAG, "  Hostname: %s", this->hostname_.c_str());
   ESP_LOGCONFIG(TAG, "  Facility: %u", this->facility_);

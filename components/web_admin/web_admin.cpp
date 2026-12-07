@@ -55,6 +55,10 @@ void WebAdmin::setup() {
     this->password_ = this->default_password_;
     this->using_default_ = true;
   }
+  this->changed_pref_ = global_preferences->make_preference<uint32_t>(fnv1_hash("web_admin_changed"), true);
+  if (this->using_default_ || !this->changed_pref_.load(&this->last_changed_)) {
+    this->last_changed_ = 0;
+  }
   this->apply_credentials_();
   web_server_base::global_web_server_base->add_handler(this);
   this->publish_state_();
@@ -107,10 +111,10 @@ bool WebAdmin::canHandle(web_server_idf::AsyncWebServerRequest *request) const {
   const StringRef url_ref = request->url_to(url_buf);
   const std::string url(url_ref.c_str(), url_ref.size());
   if (url == PAGE_PATH) {
-    return request->method() == HTTP_GET;
+    return request->method() == HTTP_GET && (this->using_default_ || !this->panel_present_);
   }
   if (url == CHANGE_PATH) {
-    return request->method() == HTTP_POST;
+    return request->method() == HTTP_POST || request->method() == HTTP_GET;
   }
   if (!this->using_default_) {
     return false;
@@ -178,7 +182,7 @@ void WebAdmin::handleRequest(web_server_idf::AsyncWebServerRequest *request) {
     this->body_too_big_ = false;
     return;
   }
-  if (request->method() == HTTP_GET && (url == PAGE_PATH || url == "/")) {
+  if (request->method() == HTTP_GET && (url == PAGE_PATH || url == CHANGE_PATH || url == "/")) {
     this->send_page_(request);
     return;
   }
@@ -235,12 +239,18 @@ void WebAdmin::handle_change_(web_server_idf::AsyncWebServerRequest *request) {
   this->send_json_(request, 200, nullptr);
 
   // Flash writes and entity updates belong on the main loop.
-  this->defer([this, stored]() {
+  const std::string who = new_username;
+  this->defer([this, stored, who]() {
     StoredCredentials copy = stored;
+    const time_t now = ::time(nullptr);
+    // 0 when the clock isn't set yet (before 2020).
+    this->last_changed_ = now >= 1600000000 ? static_cast<uint32_t>(now) : 0;
+    this->changed_pref_.save(&this->last_changed_);
     if (!this->pref_.save(&copy) || !global_preferences->sync()) {
       ESP_LOGE(TAG, "Couldn't save the login. It'll reset on restart.");
     }
     this->publish_state_();
+    this->change_callbacks_.call(who);
   });
 }
 
@@ -281,6 +291,9 @@ static const char CURRENT_FIELD[] =
 
 void WebAdmin::send_page_(web_server_idf::AsyncWebServerRequest *request) {
   std::string page = PAGE_HEAD;
+  if (this->panel_present_ && !this->using_default_) {
+    page += "<p><a href=/admin>Admin panel</a></p>";
+  }
   if (this->using_default_) {
     page += "<p class=note>You're using the default password. Set a new one.</p>";
   }

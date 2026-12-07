@@ -1,8 +1,8 @@
 """Door lock: drives a strike, maglock or relay, with door sensor, exit button and schedule.
 
 The YAML gives the outputs, the optional door sensor and exit button, and
-default settings. DoorLock::set_settings() changes the settings, including an
-unlock schedule, at run time and keeps them in flash.
+default settings. The admin panel changes the settings, including an unlock
+schedule, at run time (DoorLock::set_settings()) and keeps them in flash.
 Shows up in Home Assistant as a lock.
 """
 
@@ -52,7 +52,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_OUTPUT_COUNT, default=2): cv.int_range(min=1, max=2),
             cv.Optional(CONF_DOOR_SENSOR): cv.use_id(binary_sensor.BinarySensor),
             cv.Optional(CONF_EXIT_BUTTON): cv.use_id(binary_sensor.BinarySensor),
-            # Defaults until changed with set_settings().
+            # Defaults until changed from the admin panel.
             cv.Optional(CONF_LOCK_TYPE, default="strike_fail_secure"): cv.enum(
                 LOCK_TYPES, lower=True
             ),

@@ -4,6 +4,7 @@
 #include "esphome/components/web_server/web_server.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 
 #ifdef USE_SETUP_WINDOW
@@ -13,6 +14,8 @@
 #include "esphome/components/device_key/device_key.h"
 #endif
 
+#include <ctime>
+#include <functional>
 #include <string>
 
 namespace esphome {
@@ -43,6 +46,32 @@ class WebAdmin : public web_server_idf::AsyncWebHandler, public Component {
   float get_setup_priority() const override { return setup_priority::WIFI - 0.5f; }
 
   bool using_default() const { return this->using_default_; }
+  const std::string &username() const { return this->username_; }
+  // Epoch seconds of the last login change, 0 if unknown (clock not set then).
+  uint32_t last_changed() const { return this->last_changed_; }
+  // An admin panel serves GET /admin once the password is set; the login
+  // page stays at /admin/password.
+  // -1 without a setup window, else 0 closed, 1 open.
+  int setup_window_state() const {
+#ifdef USE_SETUP_WINDOW
+    if (this->setup_window_ != nullptr) {
+      return this->setup_window_->is_open() ? 1 : 0;
+    }
+#endif
+    return -1;
+  }
+  uint32_t setup_window_minutes() const {
+#ifdef USE_SETUP_WINDOW
+    if (this->setup_window_ != nullptr) {
+      return this->setup_window_->timeout_ms() / 60000;
+    }
+#endif
+    return 0;
+  }
+  void set_panel_present(bool present) { this->panel_present_ = present; }
+  void add_on_change_callback(std::function<void(const std::string &)> &&callback) {
+    this->change_callbacks_.add(std::move(callback));
+  }
 
   bool canHandle(web_server_idf::AsyncWebServerRequest *request) const override;
   void handleRequest(web_server_idf::AsyncWebServerRequest *request) override;
@@ -69,6 +98,10 @@ class WebAdmin : public web_server_idf::AsyncWebHandler, public Component {
   device_key::DeviceKey *device_key_{nullptr};
 #endif
   ESPPreferenceObject pref_;
+  ESPPreferenceObject changed_pref_;
+  uint32_t last_changed_{0};
+  bool panel_present_{false};
+  CallbackManager<void(const std::string &)> change_callbacks_;
 
   // The web server keeps pointers to these strings' characters; they are
   // only changed on the HTTP server task, which also does every auth check.

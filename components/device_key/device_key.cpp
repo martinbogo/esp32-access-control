@@ -54,7 +54,7 @@ std::string DeviceKey::key_base64() const {
 
 void DeviceKey::dump_config() {
   ESP_LOGCONFIG(TAG, "Device key:");
-  ESP_LOGCONFIG(TAG, "  API key: %s", this->key_base64().empty() ? "NOT SET" : "set (shown at /admin)");
+  ESP_LOGCONFIG(TAG, "  API key: %s", this->key_base64().empty() ? "NOT SET" : "set (shown at /admin/password)");
   ESP_LOGCONFIG(TAG, "  OTA: encryption required");
 }
 

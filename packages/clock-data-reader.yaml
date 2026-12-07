@@ -27,7 +27,7 @@
 # Substitutions (default):
 #   clock_data_id (clock_data)                prefix for every id
 #   clock_data_port ("2"), clock_data_reader_name ("side")
-#       how the log names this reader (10 characters for both)
+#       how the admin panel and the log name this reader (10 characters for both)
 #   clock_data_data_pin, clock_data_clock_pin (required)
 #   clock_data_led_pin, clock_data_beep_pin (required)
 #   clock_data_led_inverted ("false"), clock_data_beep_inverted ("false")

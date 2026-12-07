@@ -1,7 +1,8 @@
 # Door lock: one or two relay or MOSFET outputs driven by the `door_lock`
 # component, which Home Assistant sees as a lock. The lock type (strike
 # fail-secure or fail-safe, maglock, pulse only), unlock time, and door sensor
-# and exit button use are set here.
+# and exit button use are set here; the admin panel can change them, add an
+# unlock schedule, and keeps its values in flash.
 #
 # An example package: the board has no relay output of its own, so this is for
 # a relay or strike driven from the J1 aux header or a satellite board.
