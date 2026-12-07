@@ -83,6 +83,26 @@ Needs `wifi`. Pass its id to `web_admin: setup_window_id:`.
 
 Needs `web_server` with `auth: type: digest`; the `auth:` values are replaced at boot.
 
+### `door_lock` lock platform
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `output`, `output_2` | required, none | relay outputs; `output_2` switches with `output` |
+| `output_count` | 2 | 1 ignores `output_2` |
+| `door_sensor`, `exit_button` | | binary sensors (on = contact closed / pressed) |
+| `lock_type` | strike_fail_secure | `strike_fail_secure`, `strike_fail_safe`, `maglock`, `pulse` |
+| `unlock_time` | 3s | 1s to 600s |
+| `door_sensor_mode` | contact_closed | which contact state is closed: `contact_closed`, `contact_open`, `none` (ignored) |
+| `relock_on_close` | true | end a timed unlock when the door closes after opening |
+| `held_open_alarm` | 0s | log "held open" after this long open; 0s is off |
+| `exit_button_unlocks` | true | the exit button starts a timed unlock |
+
+Fail-safe strikes and maglocks are powered while locked, from boot. Home Assistant sees
+a lock: lock, unlock (held unlocked; a timed unlock for `pulse`) and open (timed). The
+door sensor tells an opened door from a forced one (opened while locked) and logs both.
+`DoorLock::set_settings()` replaces these values at run time, adds an unlock schedule
+(up to 8 entries, used once the clock is set) and keeps them in flash.
+
 ## `examples/access-control.yaml`
 
 The door controller for the ESP32-S3 board. Reader 1 uses D0 = GPIO18, D1 = GPIO17, LED = GPIO16, beep = GPIO15
@@ -93,7 +113,7 @@ Using the packages from your own config: add `external_components` pointing at t
 
 ## `packages/access-door.yaml`
 
-Bundle that includes the six packages below. Set their required substitutions:
+Bundle that includes the packages below except `door-inputs.yaml`. Set their required substitutions:
 `door_relay_1_pin`, `door_relay_2_pin`, `wiegand_d0_pin`, `wiegand_d1_pin`,
 `wiegand_led_pin`, `wiegand_beep_pin`.
 
@@ -102,12 +122,13 @@ Bundle that includes the six packages below. Set their required substitutions:
 | `push-auth.yaml` | `push_auth_cfg`; token auth for HTTP endpoints; "Push Token" entity | `push_auth_header` (Authorization), `push_auth_alt_header` (X-Push-Token) |
 | `access-db.yaml` | `access_db_cfg`; tag database in a LittleFS partition; lookup result entities | `access_db_path` (/access-db), `access_db_max_body_size` (131072), `access_db_partition_label` (storage), `access_db_mount_path` (/storage) |
 | `access-site.yaml` | site name, syslog (online/door-opened), and an `access_site_unlock_path` endpoint that logs a person's unlock (it does not fire the relay); "Syslog Server" entity (IPv4 address or hostname; IPv6 not supported; empty is off) | `access_site_controller_name`, `access_site_syslog_port` (514), `access_site_hostname`, `access_site_unlock_path` (/access-unlock) |
-| `door-relays.yaml` | `door_relay_1/2` switches, `door_unlock_pulse` script | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000) |
-| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, door pulse and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
+| `door-relays.yaml` | `door_lock_cfg`, a `door_lock` lock on the relay outputs | `door_relay_count` (1), `door_relay_inverted` (false), `door_relay_pulse_ms` (3000), `door_lock_type` (strike_fail_secure), `door_sensor_mode` (contact_closed) |
+| `door-inputs.yaml` | door contact and exit button for the lock (not in the bundle) | `door_sensor_pin`, `door_exit_button_pin` (required) |
+| `access-grant.yaml` | `access_grant_check` script (params `code`, `reader`): database lookup, matched-user entities, door unlock and syslog on a match; `Last Reader` text sensor | `access_grant_last_reader_name` |
 | `wiegand-reader.yaml` | Wiegand reader with reader-feedback, last tag/key; facility and card for 26-bit H10301 only | `wiegand_id` (wiegand), `wiegand_led_inverted`, `wiegand_beep_inverted` (false), `wiegand_deny_beep_ms` (100) |
 
 Every entity name is also a substitution (`*_name`); see each file's header. Packages
-reference each other's ids (`push_auth_cfg`, `access_db_cfg`, `door_unlock_pulse`, ...),
+reference each other's ids (`push_auth_cfg`, `access_db_cfg`, `door_lock_cfg`, ...),
 so include them together via `access-door.yaml`.
 
 ### Readers
@@ -147,7 +168,7 @@ Uploads must finish within 30 seconds (PUT; receive timeouts are retried until t
 
 A syslog hostname is resolved in the background; until it is known, syslog messages are held (the latest 8) and sent when it resolves, so a grant never waits on DNS. The address is looked up again after a reconnect or a failed send.
 
-A successful tag lookup publishes the matched user, pulses the door relay and logs to syslog.
+A successful tag lookup publishes the matched user, unlocks the door and logs to syslog.
 
 Access database keys are decimal numbers up to 64 bits, so 26-, 34- and 37-bit Wiegand
 tags all work (ESPHome reports a 37-bit tag as a 35-bit number). Parsing stops at the
@@ -158,8 +179,10 @@ older firmware is still used, except that tags over 32 bits don't match in it.
 
 ## `examples/two-readers.yaml`
 
-`access-control.yaml` plus a clock-and-data reader on reader 2 (J6). Compiles the
-`clock_data` component and shows a reader package included a second time with `vars:`.
+`access-control.yaml` plus a clock-and-data reader on reader 2 (J6), and
+`door-inputs.yaml` with a door contact on GPIO40 and an exit button on GPIO41 (J1;
+example values). Compiles the `clock_data` component and shows a reader package
+included a second time with `vars:`.
 
 ## `examples/simple.yaml`
 
@@ -173,7 +196,8 @@ A good read runs the `acknowledge` script (150 ms beep, 500 ms LED flash). Reade
 `web_admin` (run-time web login; its rules are tested by `tests/test_web_admin_rules.py`),
 `clock_data` (clock-and-data reader; its ABA Track 2 decoder is tested by
 `tests/test_aba_track2.py`; the access database index by `tests/test_access_db_index.py`),
-`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor).
+`access_syslog` (with `send_online` / `send_door_opened`), `push_auth` (sensor, text_sensor),
+`door_lock` (lock; its rules and schedule are tested by `tests/test_door_lock_logic.py`).
 All options are used by `examples/access-control.yaml` or `examples/two-readers.yaml`,
 which CI compiles.
 

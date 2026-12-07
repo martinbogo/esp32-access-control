@@ -20,12 +20,12 @@ At PDX Hackerspace we used RFID keys to unlock doors and access our laser cutter
 | `hw/reader/<version>/` | KiCad project for the board, one directory per revision |
 | `BOFFF.md` | Bill of Form, Fit and Function: board outline, mounting holes and connector positions, for designing enclosures |
 | `examples/access-control.yaml` | The door controller: Wiegand reader, access database, door relay, syslog |
-| `examples/two-readers.yaml` | The door controller with a Wiegand reader on J5 and a clock-and-data reader on J6 |
+| `examples/two-readers.yaml` | The door controller with a Wiegand reader on J5, a clock-and-data reader on J6, a door contact and an exit button |
 | `examples/simple.yaml` | ESPHome config for bring-up: LED switch, reader LED and beeper, Wiegand tag reading |
 | `examples/common/base.yaml` | Settings every example shares: encrypted API and OTA, recovery, web server |
 | `packages/` | Board-agnostic ESPHome packages for the door controller; pins come from the including config |
-| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key` |
-| `tests/` | pytest tests; compile and check the clock-and-data decoder, the access database index and the web password rules on the host |
+| `components/` | C++ external components: `access_db`, `access_site`, `access_syslog`, `push_auth`, `clock_data`, `web_admin`, `setup_window`, `device_key`, `door_lock` |
+| `tests/` | pytest tests; compile and check the clock-and-data decoder, the access database index, the web password rules and the door lock rules on the host |
 | `case/` | OpenSCAD design for a wall or desk kiosk in portrait and landscape layouts; see [case/README.md](case/README.md) |
 | `datasheets/` | Manufacturer datasheets, each with a license note |
 | `docs/` | [Overview](docs/overview.md) and [configuration reference](docs/configuration.md) |

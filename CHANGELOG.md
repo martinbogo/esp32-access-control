@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `door_lock` lock platform: drives the door relay outputs for a fail-secure or
+  fail-safe strike, a maglock or a plain pulse, with an optional door sensor and
+  exit button (`packages/door-inputs.yaml`). Logs opened, forced open and held
+  open, relocks on close, and has an unlock schedule set at run time. Home
+  Assistant sees a lock. Host tests in `tests/test_door_lock_logic.py`.
+
 - First-time setup with no secrets: Wi-Fi from the open "Access Control Setup"
   hotspot's captive portal or over USB with Improv (`improv_serial`), kept in flash.
 - `web_admin` component: the web login is admin/admin until changed, and every page
@@ -108,6 +114,11 @@ All notable changes to this project are documented here. The format follows
   replaces it in one step.
 
 ### Changed
+
+- `door-relays.yaml` provides the `door_lock_cfg` lock in place of the
+  `door_relay_1` and `door_relay_2` switches and the `door_unlock_pulse` script.
+  Configs that call `door_unlock_pulse` should call
+  `id(door_lock_cfg).unlock_timed(0, "who")` instead.
 
 - The examples need no secrets. `wifi_ssid`, `wifi_password` and
   `api_encryption_key` are only read by the preset packages;
