@@ -13,11 +13,11 @@ repos:
         args: [--maxkb=5000]  # datasheet PDFs are fine, firmware is not
       - id: check-merge-conflict
       - id: detect-private-key
-      # KiCad writes hw/, and kilint generates BOFFF.md; don't fight them.
+      # KiCad writes hw/, kilint generates BOFFF.md and SolidCraft writes .sc; don't fight them.
       - id: end-of-file-fixer
-        exclude: ^(hw/|BOFFF\.md$)
+        exclude: ^(hw/|BOFFF\.md$|case/.*\.sc$)
       - id: trailing-whitespace
-        exclude: ^(hw/|BOFFF\.md$)
+        exclude: ^(hw/|BOFFF\.md$|case/.*\.sc$)
 
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0

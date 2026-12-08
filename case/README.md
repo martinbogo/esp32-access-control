@@ -107,3 +107,4 @@ Board and display mock-ups in `assembly` are for checking clearances. They are n
 ## Out of scope
 
 Weatherproofing, tamper protection, light pipes for the board LEDs, and access to the reset and boot buttons with the case closed.
+For a weatherproof wall case, see [sealed/](sealed/README.md).

@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Sealed wall case in `case/sealed/` (v7): PETG base and lid, TPU 90A grommets and
+  USB-C plug, RTV silicone lid seal, light pipes for the PWR and IO8 LEDs. A board-only
+  version and one with an HID ProxPoint Plus 6005 on the lid. STLs, OrcaSlicer plates for
+  the Anycubic Kobra S1, SolidCraft source and printing instructions.
 - `runtime_gpio` output platform: a relay's pin can be changed on the running board
   with the "Door Relay 1 Pin" / "Door Relay 2 Pin" select entities (ESPHome's page,
   Home Assistant) or the admin panel's door page, from `door_relay_allowed_pins`.

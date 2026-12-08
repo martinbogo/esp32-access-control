@@ -23,6 +23,10 @@ library, and it is mostly hardware: the ESPHome firmware is one part of three.
   **Case** workflow does the same. Open `case/case.scad`, never the other
   `.scad` files. Dimensions of the board, display and reader are in
   `case/config.scad` with their sources.
+- `case/sealed/` is the weatherproof case: Python (`v<N>/source/sealed_case.py`)
+  generates SolidCraft build steps; `build.py` and `plates.py` make the STLs and
+  OrcaSlicer plates. It is not part of `make -C case`. A new version gets a new
+  `v<N>/` folder and an entry in `case/sealed/CHANGELOG.md`.
 - The MCU is an ESP32-S3-N16R8: 16MB flash, octal PSRAM. GPIO35-37 are used
   by the PSRAM; never assign them.
 - The board has two Wiegand readers. Wiegand lines are level-shifted to 5V,
